@@ -229,6 +229,14 @@ describe('BrnCheckboxComponent', () => {
 			expect(button).toHaveAttribute('aria-describedby', 'consumer-hint field-hint');
 		});
 
+		it('auto-generates an id when the id is null so a label can target the button', async () => {
+			await render(`<brn-checkbox aria-label="checkbox" [id]="null" />`, { imports: [BrnCheckbox] });
+
+			const button = screen.getByRole('checkbox');
+			expect(button).toHaveAttribute('id');
+			expect(button.closest('brn-checkbox')).toHaveAttribute('id');
+		});
+
 		it('exposes required and invalid state on the checkbox button', async () => {
 			const view = await render(BrnCheckboxSignalFormSpec);
 			view.fixture.componentInstance.form.checkbox().markAsTouched();

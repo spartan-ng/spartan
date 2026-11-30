@@ -195,6 +195,14 @@ describe('BrnSwitchComponent', () => {
 			expect(button).toHaveAttribute('aria-describedby', 'consumer-hint field-hint');
 		});
 
+		it('auto-generates an id when the id is null so a label can target the button', async () => {
+			await render(`<brn-switch aria-label="switch" [id]="null" />`, { imports: [BrnSwitch] });
+
+			const button = screen.getByRole('switch');
+			expect(button).toHaveAttribute('id');
+			expect(button.closest('brn-switch')).toHaveAttribute('id');
+		});
+
 		it('exposes required and invalid state on the switch button', async () => {
 			const view = await render(BrnSwitchSignalFormSpec);
 			view.fixture.componentInstance.form.switch().markAsTouched();

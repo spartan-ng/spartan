@@ -121,9 +121,10 @@ export class BrnSwitch implements AfterContentInit, OnDestroy, ControlValueAcces
 	/**
 	 * Unique identifier for switch component.
 	 * When provided, inner button gets ID without '-switch' suffix.
-	 * Auto-generates ID if not provided.
+	 * Auto-generates ID when omitted or `null`, so wrappers can forward an optional id.
 	 */
-	public readonly id = input<string | null>(++uniqueIdCounter + '');
+	public readonly id = input<string | null>(null);
+	private readonly _autoId = `${++uniqueIdCounter}`;
 
 	/**
 	 * Form control name for switch.
@@ -209,7 +210,7 @@ export class BrnSwitch implements AfterContentInit, OnDestroy, ControlValueAcces
 
 	protected readonly _state = computed(() => {
 		const name = this.name();
-		const id = this.id();
+		const id = this.id() ?? this._autoId;
 		return {
 			disabled: signal(this.disabled()),
 			name: name ? name + CONTAINER_POST_FIX : null,

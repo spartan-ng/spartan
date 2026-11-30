@@ -145,9 +145,10 @@ export class BrnCheckbox implements ControlValueAccessor, AfterContentInit, OnDe
 	/**
 	 * Unique identifier for checkbox component.
 	 * When provided, inner button gets ID without '-checkbox' suffix.
-	 * Auto-generates ID if not provided.
+	 * Auto-generates ID when omitted or `null`, so wrappers can forward an optional id.
 	 */
-	public readonly id = input<string | null>(++uniqueIdCounter + '');
+	public readonly id = input<string | null>(null);
+	private readonly _autoId = `${++uniqueIdCounter}`;
 
 	/**
 	 * Form control name for checkbox.
@@ -212,7 +213,7 @@ export class BrnCheckbox implements ControlValueAccessor, AfterContentInit, OnDe
 	 */
 	protected readonly _state = computed(() => {
 		const name = this.name();
-		const id = this.id();
+		const id = this.id() ?? this._autoId;
 		return {
 			disabled: signal(this.disabled()),
 			name: name ? name + CONTAINER_POST_FIX : null,

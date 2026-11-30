@@ -212,6 +212,23 @@ describe('HlmInputOtp', () => {
 		}
 	});
 
+	it('forwards aria-describedby to the input without a Field', async () => {
+		const { container } = await render(`<hlm-input-otp length="6" aria-describedby="otp-hint" />`, {
+			imports: [HlmInputOtpImports],
+		});
+
+		expect(container.querySelector('input')).toHaveAttribute('aria-describedby', 'otp-hint');
+	});
+
+	it('keeps slot level forceInvalid working', async () => {
+		const { container } = await render(
+			`<hlm-input-otp length="6"><hlm-input-otp-slot index="0" forceInvalid /></hlm-input-otp>`,
+			{ imports: [HlmInputOtpImports] },
+		);
+
+		expect(container.querySelector('brn-input-otp-slot')).toHaveAttribute('data-matches-spartan-invalid', 'true');
+	});
+
 	it('merges consumer and Field descriptions on the input', async () => {
 		const { container, fixture } = await render(HlmInputOtpFieldHost);
 		const input = container.querySelector('input')!;

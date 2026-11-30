@@ -1,5 +1,5 @@
 import type { BooleanInput } from '@angular/cdk/coercion';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BrnInputOtp, BrnInputOtpInput, type InputMode } from '@spartan-ng/brain/input-otp';
 import { classes, hlm } from '@spartan-ng/helm/utils';
 import type { ClassValue } from 'cn';
@@ -30,6 +30,7 @@ import type { ClassValue } from 'cn';
 	],
 	host: {
 		'data-slot': 'input-otp',
+		// ARIA attributes belong on the inner <input>, the host has no role.
 		'[attr.aria-invalid]': 'null',
 		'[attr.aria-describedby]': 'null',
 	},
@@ -59,8 +60,11 @@ export class HlmInputOtp {
 	/** Overrides the default styles applied to the input element. */
 	public readonly inputStyles = input<string | undefined>(undefined);
 
-	/** Overrides the invalid state announced for the input. */
-	public readonly ariaInvalidInput = input<BooleanInput>(undefined, { alias: 'aria-invalid' });
+	/** Overrides the invalid state announced for the input. When not set, follows the error state matcher. */
+	public readonly ariaInvalidInput = input<boolean | undefined, BooleanInput>(undefined, {
+		transform: (v: BooleanInput) => (v === '' || v === undefined ? undefined : booleanAttribute(v)),
+		alias: 'aria-invalid',
+	});
 
 	/** Additional IDs describing the input. */
 	public readonly ariaDescribedBy = input<string | null>(null, { alias: 'aria-describedby' });

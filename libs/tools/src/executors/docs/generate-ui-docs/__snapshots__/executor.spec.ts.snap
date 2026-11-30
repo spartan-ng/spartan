@@ -6223,7 +6223,7 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
           {
             "name": "aria-invalid",
             "required": false,
-            "type": "BooleanInput",
+            "type": "boolean | undefined",
           },
           {
             "name": "aria-describedby",

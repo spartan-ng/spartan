@@ -37,6 +37,7 @@ export const HLM_CHECKBOX_VALUE_ACCESSOR = {
 		'data-slot': 'checkbox',
 		'[attr.aria-label]': 'null',
 		'[attr.aria-labelledby]': 'null',
+		// The host has no role, so ARIA state is bound on the inner checkbox button instead.
 		'[attr.aria-describedby]': 'null',
 		'[attr.data-disabled]': '_disabled() ? "" : null',
 	},

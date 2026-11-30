@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
@@ -33,12 +33,13 @@ describe('HlmCheckbox form integration', () => {
 	beforeEach(() => {
 		TestBed.configureTestingModule({
 			imports: [HlmCheckboxHost],
+			providers: [provideZonelessChangeDetection()],
 		});
 		fixture = TestBed.createComponent(HlmCheckboxHost);
-		fixture.detectChanges();
+		fixture.autoDetectChanges();
 	});
 
-	it('merges consumer and Field descriptions on the checkbox button', () => {
+	it('merges consumer and Field descriptions on the checkbox button', async () => {
 		const host = fixture.componentInstance as HlmCheckboxHost;
 
 		const description: HTMLElement | null = fixture.nativeElement.querySelector('[data-slot="field-description"]');
@@ -52,9 +53,11 @@ describe('HlmCheckbox form integration', () => {
 		expect(checkbox).toHaveAttribute('aria-describedby', `agreement-hint ${description!.id}`);
 		expect(checkbox.closest('hlm-checkbox')).not.toHaveAttribute('aria-describedby');
 
+		// The error id is registered by the field once it becomes visible; the checkbox must pick it up reactively.
 		host.form.markAllAsTouched();
 		host.form.get('agreement')?.updateValueAndValidity();
-		fixture.detectChanges();
+		await fixture.whenStable();
+
 		expect(checkbox).toHaveAttribute('aria-describedby', `agreement-hint ${description!.id} ${error!.id}`);
 	});
 });

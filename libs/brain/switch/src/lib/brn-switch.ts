@@ -124,7 +124,7 @@ export class BrnSwitch implements AfterContentInit, OnDestroy, ControlValueAcces
 	 * Auto-generates ID when omitted or `null`, so wrappers can forward an optional id.
 	 */
 	public readonly id = input<string | null>(null);
-	private readonly _autoId = `${++uniqueIdCounter}`;
+	private readonly _autoId = `brn-switch-${++uniqueIdCounter}`;
 
 	/**
 	 * Form control name for switch.

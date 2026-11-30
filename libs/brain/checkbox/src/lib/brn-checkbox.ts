@@ -148,7 +148,7 @@ export class BrnCheckbox implements ControlValueAccessor, AfterContentInit, OnDe
 	 * Auto-generates ID when omitted or `null`, so wrappers can forward an optional id.
 	 */
 	public readonly id = input<string | null>(null);
-	private readonly _autoId = `${++uniqueIdCounter}`;
+	private readonly _autoId = `brn-checkbox-${++uniqueIdCounter}`;
 
 	/**
 	 * Form control name for checkbox.

@@ -1,27 +1,33 @@
 type Box = { left: number; top: number; right: number; bottom: number };
 
+const HANDLE = '[data-drag-handle]';
+
 const paneBox = (): Cypress.Chainable<Box> =>
 	cy.get('.cdk-overlay-pane').then(($pane) => {
 		const { left, top, right, bottom } = $pane[0].getBoundingClientRect();
 		return { left, top, right, bottom };
 	});
 
-const expectInsideViewport = (box: Box) => {
-	cy.window().then((win) => {
-		expect(box.left).to.be.at.least(-0.5);
-		expect(box.top).to.be.at.least(-0.5);
-		expect(box.right).to.be.at.most(win.innerWidth + 0.5);
-		expect(box.bottom).to.be.at.most(win.innerHeight + 0.5);
-	});
+/** Waits until the pane is at the expected place, through Cypress retries. */
+const expectPane = (check: (box: Box, win: Window) => void) =>
+	cy.window().then((win) =>
+		cy.get('.cdk-overlay-pane').should(($pane) => {
+			const { left, top, right, bottom } = $pane[0].getBoundingClientRect();
+			check({ left, top, right, bottom }, win);
+		}),
+	);
+
+const insideViewport = (box: Box, win: Window) => {
+	expect(box.left).to.be.at.least(-0.5);
+	expect(box.top).to.be.at.least(-0.5);
+	expect(box.right).to.be.at.most(win.innerWidth + 0.5);
+	expect(box.bottom).to.be.at.most(win.innerHeight + 0.5);
 };
 
-/**
- * Drags the handle by (dx, dy) with real pointer events, in steps like a hand would. The pointer
- * itself stays inside the window, as a real one does.
- */
+/** Drags the handle by (dx, dy) with real pointer events; the pointer stays inside the window. */
 const dragHandle = (dx: number, dy: number) => {
 	cy.window().then((win) => {
-		cy.get('[data-slot="dialog-drag-handle"]').then(($handle) => {
+		cy.get(HANDLE).then(($handle) => {
 			const rect = $handle[0].getBoundingClientRect();
 			const x = Math.round(rect.left + 20);
 			const y = Math.round(rect.top + 10);
@@ -38,37 +44,44 @@ const dragHandle = (dx: number, dy: number) => {
 	});
 };
 
+/** Opens the dialog and yields the centred pane once it stands still (after the open animation). */
+const openCentred = (): Cypress.Chainable<Box> => {
+	cy.findByText(/edit profile/i).click();
+	cy.findByRole('dialog').should('be.visible');
+	cy.get('hlm-dialog-content').should('have.attr', 'data-state', 'open');
+	let last = '';
+	cy.get('.cdk-overlay-pane').should(($pane) => {
+		const now = JSON.stringify($pane[0].getBoundingClientRect());
+		const stable = now === last;
+		last = now;
+		expect(stable, 'pane stands still').to.equal(true);
+	});
+	return paneBox();
+};
+
 describe('dialog--draggable', () => {
 	beforeEach(() => {
 		cy.viewport(1280, 800);
 		cy.visit('/iframe.html?id=dialog--draggable');
-		cy.findByText(/edit profile/i).click();
-		cy.findByRole('dialog').should('be.visible');
-		// Let the open animation finish before measuring.
-		cy.get('hlm-dialog-content').should('have.attr', 'data-state', 'open');
-		cy.wait(300);
 	});
 
 	it('moves by its header, stays in the viewport, recentres on a double click and still closes on Escape', () => {
-		paneBox().then((centred) => {
+		openCentred().then((centred) => {
 			dragHandle(-200, -120);
-			paneBox().then((moved) => {
+			expectPane((moved, win) => {
 				expect(moved.left - centred.left).to.be.closeTo(-200, 1);
 				expect(moved.top - centred.top).to.be.closeTo(-120, 1);
-				expectInsideViewport(moved);
+				insideViewport(moved, win);
 			});
 
 			dragHandle(-3000, -3000);
-			paneBox().then((cornered) => {
+			expectPane((cornered) => {
 				expect(cornered.left).to.be.closeTo(0, 1);
 				expect(cornered.top).to.be.closeTo(0, 1);
-				expectInsideViewport(cornered);
 			});
-			// Taken after the real pointer moves: a screenshot rescales the runner, which shifts them.
-			cy.screenshot('dialog-draggable-moved-to-corner', { capture: 'viewport' });
 
-			cy.get('[data-slot="dialog-drag-handle"]').dblclick();
-			paneBox().then((recentred) => {
+			cy.get(HANDLE).dblclick();
+			expectPane((recentred) => {
 				expect(recentred.left).to.be.closeTo(centred.left, 1);
 				expect(recentred.top).to.be.closeTo(centred.top, 1);
 			});
@@ -79,36 +92,42 @@ describe('dialog--draggable', () => {
 	});
 
 	it('keeps a click on the header a click and the focus on the first field', () => {
-		cy.focused().should('have.attr', 'id', 'name');
-		paneBox().then((before) => {
-			cy.get('[data-slot="dialog-drag-handle"]').realClick({ position: 'topLeft', x: 20, y: 10 });
-			paneBox().then((after) => expect(after.left).to.equal(before.left));
+		openCentred().then((before) => {
+			cy.focused().should('have.attr', 'id', 'name');
+			cy.get(HANDLE).realClick({ position: 'topLeft', x: 20, y: 10 });
+			expectPane((after) => expect(after.left).to.equal(before.left));
 		});
 		cy.focused().should('have.attr', 'id', 'name');
 	});
 
-	it('stays in the viewport when the window shrinks', () => {
-		dragHandle(500, 250);
+	it('moves back into the viewport when the window shrinks', () => {
+		openCentred().then((centred) => {
+			dragHandle(500, 250);
+			expectPane((moved) => {
+				expect(moved.left - centred.left).to.be.greaterThan(100);
+				expect(moved.right).to.be.greaterThan(700);
+			});
+		});
 		cy.viewport(700, 500);
-		cy.wait(300);
-		paneBox().then((box) => expectInsideViewport(box));
-		cy.screenshot('dialog-draggable-after-resize', { capture: 'viewport' });
+		// Not every browser Cypress drives fires resize in the page when the viewport changes.
+		cy.window().then((win) => win.dispatchEvent(new Event('resize')));
+		expectPane(insideViewport);
 	});
 
 	it('moves with the arrow keys on the move button, centres with Home and still closes on Escape', () => {
-		cy.focused().should('have.attr', 'id', 'name');
-		paneBox().then((centred) => {
+		openCentred().then((centred) => {
+			cy.focused().should('have.attr', 'id', 'name');
 			cy.get('[data-slot="dialog-move"]').should('have.attr', 'aria-describedby').and('not.be.empty');
 			cy.get('[data-slot="dialog-move"]').focus();
 			cy.realPress('ArrowRight');
 			cy.realPress('ArrowRight');
 			cy.realPress(['Shift', 'ArrowDown']);
-			paneBox().then((moved) => {
+			expectPane((moved) => {
 				expect(moved.left - centred.left).to.be.closeTo(20, 1);
 				expect(moved.top - centred.top).to.be.closeTo(50, 1);
 			});
 			cy.realPress('Home');
-			paneBox().then((recentred) => {
+			expectPane((recentred) => {
 				expect(recentred.left).to.be.closeTo(centred.left, 1);
 				expect(recentred.top).to.be.closeTo(centred.top, 1);
 			});

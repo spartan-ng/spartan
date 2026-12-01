@@ -157,9 +157,29 @@ export const routeMeta: RouteMeta = {
 				For the keyboard, add
 				<code class="${hlmCode}">showMoveButton</code>
 				to the dialog content. The move button comes after the content in the tab order, so the first field still gets
-				the initial focus. While it has focus, the arrow keys move the dialog, Shift with an arrow key moves it further,
-				Home centres it, and Escape still closes the dialog. Set its accessible name with
+				the initial focus. It does nothing on a click: while it has focus, the arrow keys move the dialog, Shift with an
+				arrow key moves it five times as far, Home centres it, and Escape still closes the dialog. Set its accessible
+				name with
 				<code class="${hlmCode}">moveLabel</code>
+				and its description with
+				<code class="${hlmCode}">moveDescription</code>
+				. While moving is turned off the button stays, marked disabled, and only
+				<code class="${hlmCode}">reset()</code>
+				centres the dialog.
+			</p>
+			<p class="${hlmP} mb-6">
+				A dialog opened through
+				<code class="${hlmCode}">HlmDialogService</code>
+				becomes movable with the
+				<code class="${hlmCode}">draggable</code>
+				option; put
+				<code class="${hlmCode}">hlmDialogDragHandle</code>
+				on the header of the opened component. The service also takes
+				<code class="${hlmCode}">showMoveButton</code>
+				,
+				<code class="${hlmCode}">moveLabel</code>
+				and
+				<code class="${hlmCode}">moveDescription</code>
 				.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">

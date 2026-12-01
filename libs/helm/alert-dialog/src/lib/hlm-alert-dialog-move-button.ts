@@ -9,6 +9,5 @@ import { BrnDialogMoveButton } from '@spartan-ng/brain/dialog';
 	selector: 'button[hlmAlertDialogMoveButton]',
 	exportAs: 'hlmAlertDialogMoveButton',
 	hostDirectives: [BrnDialogMoveButton],
-	host: { 'data-slot': 'alert-dialog-move' },
 })
 export class HlmAlertDialogMoveButton {}

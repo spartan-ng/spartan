@@ -146,7 +146,6 @@ describe('HlmAlertDialogDrag', () => {
 	it('moves with the arrow keys on hlmAlertDialogMoveButton and centres with Home', async () => {
 		await open();
 		const button = document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
-		expect(button.getAttribute('data-slot')).toBe('alert-dialog-move');
 		const centred = pane().getBoundingClientRect();
 
 		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));

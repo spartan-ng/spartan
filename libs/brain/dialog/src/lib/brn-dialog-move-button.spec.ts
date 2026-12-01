@@ -148,4 +148,23 @@ describe('BrnDialogMoveButton', () => {
 
 		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
 	});
+
+	it('leaves arrow keys with Alt, Ctrl or Meta to the page', async () => {
+		const { fixture } = await open();
+		const centred = pane().getBoundingClientRect();
+
+		for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+			const event = new KeyboardEvent('keydown', {
+				key: 'ArrowRight',
+				[modifier]: true,
+				bubbles: true,
+				cancelable: true,
+			});
+			byTestId('move').dispatchEvent(event);
+			expect(event.defaultPrevented).toBe(false);
+		}
+
+		expect(pane().getBoundingClientRect().left).toBe(centred.left);
+		expect(fixture.componentInstance.moves).toEqual([]);
+	});
 });

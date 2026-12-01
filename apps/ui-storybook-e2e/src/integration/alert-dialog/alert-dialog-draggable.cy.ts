@@ -1,0 +1,139 @@
+type Box = { left: number; top: number; right: number; bottom: number };
+
+const HANDLE = '[data-drag-handle]';
+
+const paneBox = (): Cypress.Chainable<Box> =>
+	cy.get('.cdk-overlay-pane').then(($pane) => {
+		const { left, top, right, bottom } = $pane[0].getBoundingClientRect();
+		return { left, top, right, bottom };
+	});
+
+/** Waits until the pane is at the expected place, through Cypress retries. */
+const expectPane = (check: (box: Box, win: Window) => void) =>
+	cy.window().then((win) =>
+		cy.get('.cdk-overlay-pane').should(($pane) => {
+			const { left, top, right, bottom } = $pane[0].getBoundingClientRect();
+			check({ left, top, right, bottom }, win);
+		}),
+	);
+
+const insideViewport = (box: Box, win: Window) => {
+	expect(box.left).to.be.at.least(-0.5);
+	expect(box.top).to.be.at.least(-0.5);
+	expect(box.right).to.be.at.most(win.innerWidth + 0.5);
+	expect(box.bottom).to.be.at.most(win.innerHeight + 0.5);
+};
+
+/** Drags the handle by (dx, dy) with real pointer events; the pointer stays inside the window. */
+const dragHandle = (dx: number, dy: number) => {
+	cy.window().then((win) => {
+		cy.get(HANDLE).then(($handle) => {
+			const rect = $handle[0].getBoundingClientRect();
+			const x = Math.round(rect.left + 20);
+			const y = Math.round(rect.top + 10);
+			const toX = Math.min(Math.max(x + dx, 1), win.innerWidth - 1);
+			const toY = Math.min(Math.max(y + dy, 1), win.innerHeight - 1);
+			cy.get('body').realMouseDown({ x, y, position: 'topLeft' });
+			for (let step = 1; step <= 5; step++) {
+				cy.get('body').realMouseMove(Math.round(x + ((toX - x) * step) / 5), Math.round(y + ((toY - y) * step) / 5), {
+					position: 'topLeft',
+				});
+			}
+			cy.get('body').realMouseUp({ x: toX, y: toY, position: 'topLeft' });
+		});
+	});
+};
+
+/** Opens the dialog and yields the centred pane once it stands still (after the open animation). */
+const openCentred = (): Cypress.Chainable<Box> => {
+	cy.findByText(/delete account/i).click();
+	cy.findByRole('alertdialog').should('be.visible');
+	cy.get('hlm-alert-dialog-content').should('have.attr', 'data-state', 'open');
+	let last = '';
+	cy.get('.cdk-overlay-pane').should(($pane) => {
+		const now = JSON.stringify($pane[0].getBoundingClientRect());
+		const stable = now === last;
+		last = now;
+		expect(stable, 'pane stands still').to.equal(true);
+	});
+	return paneBox();
+};
+
+describe('alert-dialog--draggable', () => {
+	beforeEach(() => {
+		cy.viewport(1280, 800);
+		cy.visit('/iframe.html?id=alert-dialog--draggable');
+	});
+
+	it('moves by its header, stays in the viewport, recentres on a double click and still closes with Cancel', () => {
+		openCentred().then((centred) => {
+			dragHandle(-200, -120);
+			expectPane((moved, win) => {
+				expect(moved.left - centred.left).to.be.closeTo(-200, 1);
+				expect(moved.top - centred.top).to.be.closeTo(-120, 1);
+				insideViewport(moved, win);
+			});
+
+			dragHandle(-3000, -3000);
+			expectPane((cornered) => {
+				expect(cornered.left).to.be.closeTo(0, 1);
+				expect(cornered.top).to.be.closeTo(0, 1);
+			});
+
+			cy.get(HANDLE).dblclick();
+			expectPane((recentred) => {
+				expect(recentred.left).to.be.closeTo(centred.left, 1);
+				expect(recentred.top).to.be.closeTo(centred.top, 1);
+			});
+		});
+
+		cy.findByText('Cancel').click();
+		cy.findByRole('alertdialog').should('not.exist');
+	});
+
+	it('keeps a click on the header a click and the focus on the first button', () => {
+		openCentred().then((before) => {
+			cy.focused().should('contain.text', 'Cancel');
+			cy.get(HANDLE).realClick({ position: 'topLeft', x: 20, y: 10 });
+			expectPane((after) => expect(after.left).to.equal(before.left));
+		});
+		cy.focused().should('contain.text', 'Cancel');
+	});
+
+	it('moves back into the viewport when the window shrinks', () => {
+		openCentred().then((centred) => {
+			dragHandle(500, 250);
+			expectPane((moved) => {
+				expect(moved.left - centred.left).to.be.greaterThan(100);
+				expect(moved.right).to.be.greaterThan(700);
+			});
+		});
+		cy.viewport(700, 500);
+		// Not every browser Cypress drives fires resize in the page when the viewport changes.
+		cy.window().then((win) => win.dispatchEvent(new Event('resize')));
+		expectPane(insideViewport);
+	});
+
+	it('moves with the arrow keys on the move button, centres with Home and still closes with Cancel', () => {
+		openCentred().then((centred) => {
+			cy.focused().should('contain.text', 'Cancel');
+			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
+			cy.findByRole('button', { name: 'Move' }).focus();
+			cy.realPress('ArrowRight');
+			cy.realPress('ArrowRight');
+			cy.realPress(['Shift', 'ArrowDown']);
+			expectPane((moved) => {
+				expect(moved.left - centred.left).to.be.closeTo(20, 1);
+				expect(moved.top - centred.top).to.be.closeTo(50, 1);
+			});
+			cy.realPress('Home');
+			expectPane((recentred) => {
+				expect(recentred.left).to.be.closeTo(centred.left, 1);
+				expect(recentred.top).to.be.closeTo(centred.top, 1);
+			});
+		});
+		cy.focused().should('have.text', 'Move');
+		cy.findByText('Cancel').click();
+		cy.findByRole('alertdialog').should('not.exist');
+	});
+});

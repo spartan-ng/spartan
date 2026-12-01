@@ -592,6 +592,13 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "outputs": [],
         "selector": "[hlmAlertDialogMedia],hlm-alert-dialog-media",
       },
+      "HlmAlertDialogMoveButton": {
+        "exportAs": "hlmAlertDialogMoveButton",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "button[hlmAlertDialogMoveButton]",
+      },
       "HlmAlertDialogOverlay": {
         "exportAs": "hlmAlertDialogOverlay",
         "inputs": [

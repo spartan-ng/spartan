@@ -22,6 +22,7 @@ import { Tabs } from '../../../../shared/layout/tabs';
 import { UIApiDocs } from '../../../../shared/layout/ui-docs-section/ui-docs-section';
 import { metaWith } from '../../../../shared/meta/meta.util';
 import { DialogDismissOptions } from './dialog--dismiss-options.preview';
+import { DialogDraggable } from './dialog--draggable.preview';
 import { DialogNoCloseButton } from './dialog--no-close-button.preview';
 import { DialogRtl } from './dialog--rtl.preview';
 import { DialogScrollableContent } from './dialog--scrollable-content.preview';
@@ -65,6 +66,7 @@ export const routeMeta: RouteMeta = {
 		DialogDynamicPreview,
 		DialogDeclarativePreview,
 		DialogClosePreview,
+		DialogDraggable,
 		DialogNoCloseButton,
 		DialogDismissOptions,
 		DialogStickyFooter,
@@ -134,6 +136,28 @@ export const routeMeta: RouteMeta = {
 					<spartan-dialog-scrollable-content />
 				</div>
 				<spartan-code secondTab [code]="_scrollableContentCode()" />
+			</spartan-tabs>
+
+			<h3 id="draggable" spartanH4>Draggable</h3>
+			<p class="${hlmP} mb-6">
+				Add
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				to the dialog content and
+				<code class="${hlmCode}">hlmDialogDragHandle</code>
+				to the element it moves by, normally the header. A press moved past a few pixels moves the dialog, a click stays
+				a click, and buttons, links and fields inside the handle keep working. The dialog stays inside the window while
+				it moves, when the window is resized and when its content grows. A double click on the handle centres it again,
+				and every opening starts centred. Use
+				<code class="${hlmCode}">hlmDialogDragDisabled</code>
+				to turn moving off, and the
+				<code class="${hlmCode}">moved</code>
+				output to read the offset from the centre.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-dialog-draggable />
+				</div>
+				<spartan-code secondTab [code]="_draggableCode()" />
 			</spartan-tabs>
 
 			<h3 id="declarative-usage" spartanH4>Declarative Usage</h3>
@@ -240,6 +264,7 @@ export default class DialogPage {
 	protected readonly _dismissOptionsCode = computed(() => this._snippets()['dismissOptions']);
 	protected readonly _stickyFooterCode = computed(() => this._snippets()['stickyFooter']);
 	protected readonly _scrollableContentCode = computed(() => this._snippets()['scrollableContent']);
+	protected readonly _draggableCode = computed(() => this._snippets()['draggable']);
 	protected readonly _contextMenuCode = computed(() => this._snippets()['contextMenu']);
 	protected readonly _dynamicComponentCode = computed(() => this._snippets()['dynamicComponent']);
 	protected readonly _declarativeCode = computed(() => this._snippets()['declarative']);

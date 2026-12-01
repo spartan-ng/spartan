@@ -1,5 +1,6 @@
+import { Directionality } from '@angular/cdk/bidi';
 import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
-import { CdkDrag } from '@angular/cdk/drag-drop';
+import { DragDrop, type DragRef } from '@angular/cdk/drag-drop';
 import { ViewportRuler } from '@angular/cdk/scrolling';
 import {
 	afterNextRender,
@@ -16,7 +17,7 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { registerBrnDialogDragControl } from './brn-dialog-drag-control';
 
 /** The area a draggable dialog stays inside. `'viewport'` is the overlay container, which covers the window. */
 export type BrnDialogDragBoundary = 'viewport' | string | ElementRef<HTMLElement> | HTMLElement;
@@ -41,17 +42,16 @@ const VIEWPORT_SELECTOR = '.cdk-overlay-container';
 @Directive({
 	selector: '[brnDialogDrag]',
 	exportAs: 'brnDialogDrag',
-	hostDirectives: [CdkDrag],
 	host: {
 		'[attr.data-moving]': '_moving() ? "" : null',
 	},
 })
 export class BrnDialogDrag {
-	private readonly _cdkDrag = inject(CdkDrag);
 	private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly _zone = inject(NgZone);
+	private readonly _dir = inject(Directionality, { optional: true });
 
-	/** Turns moving off without removing the directive. */
+	/** Turns moving off without removing the directive. `reset()` still centres the dialog. */
 	public readonly brnDialogDragDisabled = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 
 	/** The area the dialog stays inside while it moves, on window resize and when its content grows. */
@@ -67,27 +67,21 @@ export class BrnDialogDrag {
 	public readonly moved = output<BrnDialogDragPosition>();
 
 	protected readonly _moving = signal(false);
-	private _resizeObserver: ResizeObserver | null = null;
+	private readonly _handles = signal<readonly HTMLElement[]>([]);
+	/** Created on the pane after the first render, through CDK's public `DragDrop` service. */
+	private _dragRef: DragRef | null = null;
+	private readonly _dragDrop = inject(DragDrop);
 
 	constructor() {
-		this._cdkDrag.rootElementSelector = PANE_SELECTOR;
-
-		effect(() => {
-			const disabled = this.brnDialogDragDisabled();
-			untracked(() => (this._cdkDrag.disabled = disabled));
-		});
-		effect(() => {
-			const boundary = this.boundary();
-			untracked(() => {
-				this._cdkDrag.boundaryElement = boundary === 'viewport' ? VIEWPORT_SELECTOR : boundary;
-				this._observeSizes();
-			});
-		});
-
-		this._cdkDrag.started.pipe(takeUntilDestroyed()).subscribe(() => this._moving.set(true));
-		this._cdkDrag.ended.pipe(takeUntilDestroyed()).subscribe(() => {
-			this._moving.set(false);
-			this.moved.emit(this.position());
+		registerBrnDialogDragControl(this, {
+			disabled: () => this.brnDialogDragDisabled(),
+			step: () => this.keyboardStep(),
+			moveBy: (dx, dy) => this._moveBy(dx, dy),
+			recentre: () => this._recentre(),
+			addHandle: (handle) => this._handles.update((handles) => [...handles, handle]),
+			removeHandle: (handle) => this._handles.update((handles) => handles.filter((h) => h !== handle)),
+			setHandleEnabled: (handle, enabled) =>
+				enabled ? this._dragRef?.enableHandle(handle) : this._dragRef?.disableHandle(handle),
 		});
 
 		const destroyRef = inject(DestroyRef);
@@ -96,49 +90,94 @@ export class BrnDialogDrag {
 			const pane = this._pane();
 			if (!pane) return;
 
-			this._zone.runOutsideAngular(() => {
-				// The content grows or shrinks, or the boundary changes size with the window.
-				this._resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.contain());
-				this._observeSizes();
+			// A drag of its own on the pane, not CdkDrag: CdkDrag would join a drop list or a draggable
+			// around the place the dialog is declared.
+			const dragRef = this._zone.runOutsideAngular(() => this._dragDrop.createDrag(pane));
+			this._dragRef = dragRef;
+			dragRef.withDirection(this._dir?.value ?? 'ltr');
+			dragRef.started.subscribe(() => this._zone.run(() => this._moving.set(true)));
+			dragRef.ended.subscribe(() =>
+				this._zone.run(() => {
+					this._moving.set(false);
+					this.moved.emit(this._position());
+				}),
+			);
+			this._sync();
 
-				// CDK re-checks its boundary on viewport changes too, but it recentres a pane larger than
-				// the boundary. Run after it, so such a pane keeps its header inside instead.
-				const viewportChange = viewportRuler.change(10).subscribe(() => requestAnimationFrame(() => this.contain()));
+			this._zone.runOutsideAngular(() => {
+				// The content grows or shrinks.
+				const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this._contain());
+				resizeObserver?.observe(pane);
+
+				// The window changes size. The timeout lets CDK's own check run first.
+				let pending: ReturnType<typeof setTimeout> | undefined;
+				const viewportChange = viewportRuler.change(10).subscribe(() => {
+					clearTimeout(pending);
+					pending = setTimeout(() => this._contain());
+				});
 
 				destroyRef.onDestroy(() => {
-					this._resizeObserver?.disconnect();
+					resizeObserver?.disconnect();
 					viewportChange.unsubscribe();
+					clearTimeout(pending);
+					dragRef.dispose();
 				});
 			});
 		});
+
+		effect(() => {
+			this.brnDialogDragDisabled();
+			this._handles();
+			this.boundary();
+			untracked(() => this._sync());
+		});
 	}
 
-	/** The current offset from the centred position. */
-	public position(): BrnDialogDragPosition {
-		const { x, y } = this._cdkDrag.getFreeDragPosition();
+	/** Puts the dialog back in the centre, also while moving is turned off. */
+	public reset(): void {
+		this._dragRef?.reset();
+		this._contain();
+	}
+
+	private _sync(): void {
+		const dragRef = this._dragRef;
+		if (!dragRef) return;
+		const handles = this._handles();
+		dragRef.withHandles([...handles]);
+		// Without a handle CDK would move the dialog by a press anywhere in it, fields included.
+		dragRef.disabled = this.brnDialogDragDisabled() || handles.length === 0;
+		dragRef.withBoundaryElement(this._boundaryElement());
+		this._contain();
+	}
+
+	private _position(): BrnDialogDragPosition {
+		const { x, y } = this._dragRef?.getFreeDragPosition() ?? { x: 0, y: 0 };
 		return { x, y };
 	}
 
-	/** Puts the dialog back in the centre. */
-	public reset(): void {
-		this._cdkDrag.reset();
-		this.contain();
+	private _moveBy(dx: number, dy: number): void {
+		if (this.brnDialogDragDisabled() || !this._dragRef) return;
+		const { x, y } = this._position();
+		this._dragRef.setFreeDragPosition({ x: x + dx, y: y + dy });
+		this._contain();
+		this.moved.emit(this._position());
 	}
 
-	/** Moves the dialog to an offset from the centred position, kept inside the boundary. */
-	public moveTo(position: BrnDialogDragPosition): void {
-		this._cdkDrag.setFreeDragPosition({ x: position.x, y: position.y });
-		this.contain();
+	private _recentre(): void {
+		if (this.brnDialogDragDisabled()) return;
+		this.reset();
+		this.moved.emit(this._position());
 	}
 
 	/**
 	 * Moves the dialog back inside its boundary. A dialog larger than the boundary keeps its top
 	 * start corner (where the header is) inside, so the handle stays within reach.
 	 */
-	public contain(): void {
+	private _contain(): void {
+		const dragRef = this._dragRef;
 		const pane = this._pane();
 		const boundary = this._boundaryElement();
-		if (!pane || !boundary || this._cdkDrag._dragRef.isDragging()) return;
+		if (!dragRef || !pane || !boundary || this._moving()) return;
 
 		const paneRect = pane.getBoundingClientRect();
 		const boundaryRect = boundary.getBoundingClientRect();
@@ -149,38 +188,8 @@ export class BrnDialogDrag {
 		const dy = containAxis(paneRect.top, paneRect.bottom, boundaryRect.top, boundaryRect.bottom, false);
 		if (!dx && !dy) return;
 
-		const { x, y } = this._cdkDrag.getFreeDragPosition();
-		this._cdkDrag.setFreeDragPosition({ x: x + dx, y: y + dy });
-	}
-
-	/** Whether moving is turned off. */
-	public isDisabled(): boolean {
-		return this._cdkDrag.disabled;
-	}
-
-	/** Moves the dialog by (dx, dy) pixels, kept inside the boundary, and tells the listeners. */
-	public _moveBy(dx: number, dy: number): void {
-		if (this.isDisabled()) return;
-		const { x, y } = this.position();
-		this.moveTo({ x: x + dx, y: y + dy });
-		this.moved.emit(this.position());
-	}
-
-	/** Recentres the dialog after a double click on a handle or Home on the move button, and tells the listeners. */
-	public _recentre(): void {
-		if (this.isDisabled()) return;
-		this.reset();
-		this.moved.emit(this.position());
-	}
-
-	private _observeSizes(): void {
-		const observer = this._resizeObserver;
-		const pane = this._pane();
-		if (!observer || !pane) return;
-		observer.disconnect();
-		observer.observe(pane);
-		const boundary = this._boundaryElement();
-		if (boundary) observer.observe(boundary);
+		const { x, y } = dragRef.getFreeDragPosition();
+		dragRef.setFreeDragPosition({ x: x + dx, y: y + dy });
 	}
 
 	private _pane(): HTMLElement | null {

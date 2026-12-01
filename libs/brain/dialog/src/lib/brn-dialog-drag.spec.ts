@@ -1,17 +1,21 @@
+import { Dir } from '@angular/cdk/bidi';
+import { CdkDrag, type CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
+import { userEvent } from '@vitest/browser/context';
 import { BrnDialog } from './brn-dialog';
 import { BrnDialogClose } from './brn-dialog-close';
 import { BrnDialogContent } from './brn-dialog-content';
 import { BrnDialogDrag, type BrnDialogDragBoundary, type BrnDialogDragPosition } from './brn-dialog-drag';
 import { BrnDialogDragHandle } from './brn-dialog-drag-handle';
+import { BrnDialogMoveButton } from './brn-dialog-move-button';
 import { BrnDialogService } from './brn-dialog.service';
 
 const CONTENT_STYLE = 'display:block;width:300px;height:200px;background:white';
 
 @Component({
-	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogClose],
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogClose, BrnDialogMoveButton],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div brnDialog [state]="state()" (closed)="state.set('closed')">
@@ -29,11 +33,13 @@ const CONTENT_STYLE = 'display:block;width:300px;height:200px;background:white';
 						<header brnDialogDragHandle data-testid="handle" (click)="handleClicks = handleClicks + 1">
 							<span data-testid="title">Title</span>
 							<button data-testid="handle-button" (click)="buttonClicks = buttonClicks + 1">Action</button>
+							<label data-testid="handle-label">Label</label>
 						</header>
 					}
 					<input data-testid="field" />
 					<button brnDialogClose>Close</button>
 					<button data-testid="capture" (click)="dragDirective = dragRef">Capture</button>
+					<button brnDialogMoveButton data-testid="move">Move</button>
 				</section>
 			</ng-template>
 		</div>
@@ -84,6 +90,94 @@ class DraggableDialogComponent {}
 	`,
 })
 class NestedDialogs {}
+
+@Component({
+	imports: [Dir, BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div dir="rtl">
+			<div brnDialog state="open">
+				<ng-template brnDialogContent>
+					<section brnDialogDrag [boundary]="area()" data-testid="rtl-content" style="${CONTENT_STYLE}">
+						<header brnDialogDragHandle>Title</header>
+					</section>
+				</ng-template>
+			</div>
+		</div>
+	`,
+})
+class RtlDialog {
+	public readonly area = signal<BrnDialogDragBoundary>('viewport');
+}
+
+@Component({
+	imports: [CdkDropList, CdkDrag, BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div cdkDropList (cdkDropListDropped)="dropped = dropped + 1">
+			<div cdkDrag>
+				Card
+				<div brnDialog state="open">
+					<ng-template brnDialogContent>
+						<section brnDialogDrag (moved)="moves.push($event)" style="${CONTENT_STYLE}">
+							<header brnDialogDragHandle data-testid="list-dialog-handle">Edit card</header>
+						</section>
+					</ng-template>
+				</div>
+			</div>
+		</div>
+	`,
+})
+class DialogInsideDropList {
+	public dropped = 0;
+	public readonly moves: BrnDialogDragPosition[] = [];
+}
+
+@Component({
+	imports: [CdkDrag, BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div cdkDrag>
+			Card
+			<div brnDialog state="open">
+				<ng-template brnDialogContent>
+					<section brnDialogDrag style="${CONTENT_STYLE}">
+						<header brnDialogDragHandle data-testid="drag-dialog-handle">Edit card</header>
+					</section>
+				</ng-template>
+			</div>
+		</div>
+	`,
+})
+class DialogInsideDraggable {}
+
+@Component({
+	imports: [CdkDropList, CdkDrag, BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnDialog state="open">
+			<ng-template brnDialogContent>
+				<section brnDialogDrag style="${CONTENT_STYLE}">
+					<header brnDialogDragHandle>Sort</header>
+					<div cdkDropList (cdkDropListDropped)="drop($event)">
+						@for (item of items; track item) {
+							<div cdkDrag [attr.data-testid]="'item-' + item" style="height:40px">{{ item }}</div>
+						}
+					</div>
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class DropListInsideDialog {
+	public items = ['a', 'b'];
+	public drop(event: CdkDragDrop<string[]>): void {
+		const items = [...this.items];
+		const [moved] = items.splice(event.previousIndex, 1);
+		items.splice(event.currentIndex, 0, moved);
+		this.items = items;
+	}
+}
 
 function byTestId(id: string): HTMLElement {
 	const element = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -244,16 +338,28 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().left - before.left).toBeCloseTo(30, 0);
 	});
 
-	it('keeps the focus where it is and selects no text on a press on the handle', async () => {
+	it('keeps the focus where it is and selects no text on a real press on the handle', async () => {
 		await openDraggable();
 		const field = byTestId('field') as HTMLInputElement;
 		field.focus();
+		window.getSelection()?.removeAllRanges();
 
-		const down = drag(byTestId('title'), 20, 20);
+		await userEvent.dblClick(byTestId('title'));
 
-		expect(down.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(field);
 		expect(window.getSelection()?.toString() ?? '').toBe('');
+	});
+
+	it('keeps a press on a label inside the handle a press on a control', async () => {
+		await openDraggable();
+		const pane = paneOf(byTestId('content'));
+		const before = pane.getBoundingClientRect();
+
+		const down = drag(byTestId('handle-label'), 30, 30);
+		await nextFrame();
+
+		expect(down.defaultPrevented).toBe(false);
+		expect(pane.getBoundingClientRect().left).toBe(before.left);
 	});
 
 	it('marks the content with data-moving while a pointer move is in progress', async () => {
@@ -306,10 +412,11 @@ describe('BrnDialogDrag', () => {
 		document.body.appendChild(area);
 		const { fixture } = await openDraggable();
 		const pane = paneOf(byTestId('content'));
+		// The pane (300 x 200) is centred and wider and taller than the area: no pointer move involved.
+		expect(pane.getBoundingClientRect().left).toBeGreaterThan(10);
 
 		fixture.componentInstance.boundary.set(area);
 		fixture.detectChanges();
-		drag(byTestId('title'), -5, -5);
 
 		await waitFor(() => {
 			expect(pane.getBoundingClientRect().left).toBeCloseTo(10, 0);
@@ -318,7 +425,48 @@ describe('BrnDialogDrag', () => {
 		area.remove();
 	});
 
-	it('keeps the header of a dialog taller than the viewport inside it', async () => {
+	it('keeps the top start corner inside a smaller boundary in a right-to-left dialog', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:10px;top:20px;width:200px;height:150px';
+		document.body.appendChild(area);
+		const { fixture } = await render(RtlDialog);
+		await waitFor(() => expect(byTestId('rtl-content')).toBeTruthy());
+		const pane = paneOf(byTestId('rtl-content'));
+		await settled(pane);
+		expect(getComputedStyle(pane).direction).toBe('rtl');
+
+		fixture.componentInstance.area.set(area);
+		fixture.detectChanges();
+
+		await waitFor(() => {
+			expect(pane.getBoundingClientRect().right).toBeCloseTo(210, 0);
+			expect(pane.getBoundingClientRect().top).toBeCloseTo(20, 0);
+		});
+		area.remove();
+	});
+
+	it('moves the pane back inside its boundary when the window changes size, without any pointer move', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:400px';
+		document.body.appendChild(area);
+		const { fixture } = await openDraggable();
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
+		const pane = paneOf(byTestId('content'));
+		const move = byTestId('move');
+		for (let i = 0; i < 10; i++) {
+			move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+		}
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(400, 0));
+
+		area.style.width = '350px';
+		window.dispatchEvent(new Event('resize'));
+
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(350, 0));
+		area.remove();
+	});
+
+	it('leaves a dialog taller than the viewport limited to it by the overlay, so its header stays inside', async () => {
 		const { fixture } = await openDraggable();
 		const pane = paneOf(byTestId('content'));
 
@@ -377,8 +525,9 @@ describe('BrnDialogDrag', () => {
 	it('starts centred on every opening', async () => {
 		const { fixture } = await openDraggable();
 		const centred = paneOf(byTestId('content')).getBoundingClientRect();
-		drag(byTestId('title'), 90, 60);
+		drag(byTestId('title'), 40, 30);
 		await nextFrame();
+		expect(paneOf(byTestId('content')).getBoundingClientRect().left - centred.left).toBeCloseTo(40, 0);
 
 		fixture.componentInstance.state.set('closed');
 		fixture.detectChanges();
@@ -386,20 +535,21 @@ describe('BrnDialogDrag', () => {
 		fixture.componentInstance.state.set('open');
 		fixture.detectChanges();
 		await waitFor(() => expect(byTestId('handle')).toBeTruthy());
-		await nextFrame();
+		await settled(paneOf(byTestId('content')));
 
 		const reopened = paneOf(byTestId('content')).getBoundingClientRect();
 		expect(reopened.left).toBeCloseTo(centred.left, 0);
 		expect(reopened.top).toBeCloseTo(centred.top, 0);
 	});
 
-	it('still closes on Escape after a move, and keeps the focus trap', async () => {
+	it('keeps the focus trap after a move: Tab wraps inside the dialog, and Escape still closes it', async () => {
 		await openDraggable();
 		drag(byTestId('title'), 40, 40);
 		await nextFrame();
 
-		const container = document.querySelector('cdk-dialog-container')!;
-		expect(container.contains(document.activeElement)).toBe(true);
+		byTestId('move').focus();
+		await userEvent.tab();
+		expect(document.activeElement).toBe(byTestId('handle-button'));
 
 		document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
@@ -425,15 +575,97 @@ describe('BrnDialogDrag', () => {
 		expect(outerPane.getBoundingClientRect().left).toBe(outerBefore.left);
 	});
 
-	it('exposes reset() and position() for code', async () => {
+	it('centres the dialog with reset(), also while moving is turned off', async () => {
 		const { fixture } = await openDraggable();
+		const pane = paneOf(byTestId('content'));
+		const centred = pane.getBoundingClientRect();
 		drag(byTestId('title'), 25, 15);
 		await nextFrame();
+		expect(fixture.componentInstance.moves).toEqual([{ x: 25, y: 15 }]);
+		fixture.componentInstance.disabled.set(true);
+		fixture.detectChanges();
 
 		byTestId('capture').click();
-		const drag$ = fixture.componentInstance.dragDirective!;
-		expect(drag$.position()).toEqual({ x: 25, y: 15 });
-		drag$.reset();
-		expect(drag$.position()).toEqual({ x: 0, y: 0 });
+		fixture.componentInstance.dragDirective!.reset();
+
+		expect(pane.getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+	});
+
+	it('does not move by a press anywhere in a dialog that has no handle', async () => {
+		const { fixture } = await openDraggable();
+		fixture.componentInstance.showHeader.set(false);
+		fixture.detectChanges();
+		await nextFrame();
+		const pane = paneOf(byTestId('content'));
+		const before = pane.getBoundingClientRect();
+
+		drag(byTestId('content'), 30, 30);
+		await nextFrame();
+
+		expect(pane.getBoundingClientRect().left).toBe(before.left);
+	});
+
+	it('moves a dialog declared inside a drop list item, and leaves the list alone', async () => {
+		const { fixture } = await render(DialogInsideDropList);
+		await waitFor(() => expect(byTestId('list-dialog-handle')).toBeTruthy());
+		await nextFrame();
+		const pane = paneOf(byTestId('list-dialog-handle'));
+		const before = pane.getBoundingClientRect();
+
+		drag(byTestId('list-dialog-handle'), 30, 20);
+		await nextFrame();
+
+		expect(pane.getBoundingClientRect().left - before.left).toBeCloseTo(30, 0);
+		expect(fixture.componentInstance.moves).toEqual([{ x: 30, y: 20 }]);
+		expect(fixture.componentInstance.dropped).toBe(0);
+	});
+
+	it('moves a dialog declared inside a draggable', async () => {
+		await render(DialogInsideDraggable);
+		await waitFor(() => expect(byTestId('drag-dialog-handle')).toBeTruthy());
+		await nextFrame();
+		const pane = paneOf(byTestId('drag-dialog-handle'));
+		const before = pane.getBoundingClientRect();
+
+		drag(byTestId('drag-dialog-handle'), 30, 20);
+		await nextFrame();
+
+		expect(pane.getBoundingClientRect().left - before.left).toBeCloseTo(30, 0);
+	});
+
+	it('keeps a drop list inside a draggable dialog working', async () => {
+		const { fixture } = await render(DropListInsideDialog);
+		await waitFor(() => expect(byTestId('item-a')).toBeTruthy());
+		await nextFrame();
+		const pane = paneOf(byTestId('item-a'));
+		const before = pane.getBoundingClientRect();
+		const second = byTestId('item-b').getBoundingClientRect();
+
+		const start = centre(byTestId('item-a'));
+		mouse('mousedown', byTestId('item-a'), start.x, start.y);
+		for (let step = 1; step <= 6; step++) {
+			mouse('mousemove', document, start.x, start.y + ((second.bottom - start.y) * step) / 6);
+		}
+		mouse('mouseup', document, start.x, second.bottom - 2);
+		await waitFor(() => expect(fixture.componentInstance.items).toEqual(['b', 'a']));
+
+		expect(pane.getBoundingClientRect().left).toBe(before.left);
+	});
+
+	it('releases its observers and listeners when the dialog closes', async () => {
+		const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+		const { fixture } = await openDraggable();
+		const handle = byTestId('handle');
+		const removeListener = vi.spyOn(handle, 'removeEventListener');
+
+		fixture.componentInstance.state.set('closed');
+		fixture.detectChanges();
+		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
+
+		expect(disconnect).toHaveBeenCalled();
+		expect(removeListener.mock.calls.map(([type]) => type)).toEqual(
+			expect.arrayContaining(['mousedown', 'touchstart']),
+		);
+		disconnect.mockRestore();
 	});
 });

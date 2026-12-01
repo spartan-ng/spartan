@@ -1,6 +1,6 @@
-import { CdkDragHandle } from '@angular/cdk/drag-drop';
-import { Directive, ElementRef, inject } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, inject, Renderer2 } from '@angular/core';
 import { BrnDialogDrag } from './brn-dialog-drag';
+import { brnDialogDragControl } from './brn-dialog-drag-control';
 
 /** Controls that keep their own pointer handling inside a handle: a press on them never starts a move. */
 const INTERACTIVE_SELECTOR = [
@@ -29,37 +29,43 @@ const INTERACTIVE_SELECTOR = [
 @Directive({
 	selector: '[brnDialogDragHandle]',
 	exportAs: 'brnDialogDragHandle',
-	hostDirectives: [CdkDragHandle],
 	host: {
 		'(mousedown)': '_onPress($event)',
-		'(touchstart)': '_onPress($event)',
 		'(dblclick)': '_onDoubleClick($event)',
 	},
 })
 export class BrnDialogDragHandle {
-	private readonly _cdkHandle = inject(CdkDragHandle);
 	private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
-	private readonly _drag = inject(BrnDialogDrag, { optional: true });
+	private readonly _control = brnDialogDragControl(inject(BrnDialogDrag, { optional: true }));
 
 	constructor() {
-		// The CDK drag listens on the pane, an ancestor, so this listener runs before it: a press on a
-		// control disables the handle for that press only.
 		const element = this._element.nativeElement;
+		this._control?.addHandle(element);
+
+		// The CDK drag listens on the pane, an ancestor, so these capture listeners run before it: a press
+		// on a control disables the handle for that press only.
+		const renderer = inject(Renderer2);
 		const disableForControls = (event: Event) => {
-			this._cdkHandle.disabled = this._isOnControl(event);
+			this._control?.setHandleEnabled(element, !this._isOnControl(event));
 		};
-		element.addEventListener('mousedown', disableForControls, { capture: true });
-		element.addEventListener('touchstart', disableForControls, { capture: true, passive: true });
+		const removeMouse = renderer.listen(element, 'mousedown', disableForControls, { capture: true });
+		const removeTouch = renderer.listen(element, 'touchstart', disableForControls, { capture: true, passive: true });
+
+		inject(DestroyRef).onDestroy(() => {
+			removeMouse();
+			removeTouch();
+			this._control?.removeHandle(element);
+		});
 	}
 
-	protected _onPress(event: MouseEvent | TouchEvent): void {
+	protected _onPress(event: MouseEvent): void {
 		// Keep the focus where it is and select no text. Touch is left alone, so taps still click.
-		if (event.type === 'mousedown' && !this._isOnControl(event)) event.preventDefault();
+		if (!this._isOnControl(event)) event.preventDefault();
 	}
 
 	protected _onDoubleClick(event: MouseEvent): void {
 		if (this._isOnControl(event)) return;
-		this._drag?._recentre();
+		this._control?.recentre();
 	}
 
 	private _isOnControl(event: Event): boolean {

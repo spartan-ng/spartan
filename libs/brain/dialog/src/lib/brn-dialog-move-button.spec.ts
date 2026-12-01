@@ -67,10 +67,10 @@ describe('BrnDialogMoveButton', () => {
 		await waitFor(() => expect(document.activeElement).toBe(byTestId('field')));
 	});
 
-	it('is a plain button with the keys it handles announced', async () => {
+	it('is a plain button that announces no shortcut', async () => {
 		await open();
 		expect(byTestId('move').getAttribute('type')).toBe('button');
-		expect(byTestId('move').getAttribute('aria-keyshortcuts')).toBe('ArrowUp ArrowDown ArrowLeft ArrowRight Home');
+		expect(byTestId('move').hasAttribute('aria-keyshortcuts')).toBe(false);
 	});
 
 	it('moves the dialog by keyboardStep with the arrow keys, and five times as far with Shift', async () => {

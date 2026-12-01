@@ -60,6 +60,36 @@ export const Default: Story = {
 	}),
 };
 
+export const Draggable: Story = {
+	render: () => ({
+		template: `
+    <hlm-dialog>
+    <button hlmDialogTrigger hlmBtn variant='outline'>Edit profile</button>
+    <hlm-dialog-content *hlmDialogPortal='let ctx' hlmDialogDrag class='sm:max-w-sm'>
+        <hlm-dialog-header hlmDialogDragHandle>
+          <h3 hlmDialogTitle>Edit profile</h3>
+          <p hlmDialogDescription>Drag the dialog by its header. Double click the header to centre it again.</p>
+        </hlm-dialog-header>
+        <div class='grid gap-4 py-4'>
+          <div class='grid gap-2'>
+            <label hlmLabel for='name'>Name</label>
+            <input hlmInput id='name' value='Pedro Duarte' />
+          </div>
+          <div class='grid gap-2'>
+            <label hlmLabel for='username'>Username</label>
+            <input hlmInput id='username' value='@peduarte' />
+          </div>
+        </div>
+        <hlm-dialog-footer>
+          <button hlmBtn variant='outline' hlmDialogClose>Cancel</button>
+          <button hlmBtn type='submit'>Save changes</button>
+        </hlm-dialog-footer>
+    </hlm-dialog-content>
+    </hlm-dialog>
+    `,
+	}),
+};
+
 @Component({
 	selector: 'nested-dialog-story',
 	imports: [HlmDialogImports, HlmButtonImports],

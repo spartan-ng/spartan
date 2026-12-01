@@ -676,6 +676,10 @@
 		@apply bg-secondary absolute end-4 top-4;
 	}
 
+	.spartan-dialog-move {
+		@apply bg-secondary absolute end-12 top-4;
+	}
+
 	.spartan-dialog-header {
 		@apply gap-1.5;
 	}

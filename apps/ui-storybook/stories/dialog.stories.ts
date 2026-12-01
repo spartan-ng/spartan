@@ -65,10 +65,10 @@ export const Draggable: Story = {
 		template: `
     <hlm-dialog>
     <button hlmDialogTrigger hlmBtn variant='outline'>Edit profile</button>
-    <hlm-dialog-content *hlmDialogPortal='let ctx' hlmDialogDrag class='sm:max-w-sm'>
+    <hlm-dialog-content *hlmDialogPortal='let ctx' hlmDialogDrag showMoveButton class='sm:max-w-sm'>
         <hlm-dialog-header hlmDialogDragHandle>
           <h3 hlmDialogTitle>Edit profile</h3>
-          <p hlmDialogDescription>Drag the dialog by its header. Double click the header to centre it again.</p>
+          <p hlmDialogDescription>Drag the dialog by its header, or focus the move button and use the arrow keys. Double click the header or press Home to centre it again.</p>
         </hlm-dialog-header>
         <div class='grid gap-4 py-4'>
           <div class='grid gap-2'>

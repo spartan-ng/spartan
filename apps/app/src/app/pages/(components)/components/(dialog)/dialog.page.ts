@@ -153,6 +153,15 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">moved</code>
 				output to read the offset from the centre.
 			</p>
+			<p class="${hlmP} mb-6">
+				For the keyboard, add
+				<code class="${hlmCode}">showMoveButton</code>
+				to the dialog content. The move button comes after the content in the tab order, so the first field still gets
+				the initial focus. While it has focus, the arrow keys move the dialog, Shift with an arrow key moves it further,
+				Home centres it, and Escape still closes the dialog. Set its accessible name with
+				<code class="${hlmCode}">moveLabel</code>
+				.
+			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>
 					<spartan-dialog-draggable />

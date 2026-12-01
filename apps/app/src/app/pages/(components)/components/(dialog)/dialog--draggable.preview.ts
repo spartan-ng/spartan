@@ -11,10 +11,10 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 	template: `
 		<hlm-dialog>
 			<button hlmDialogTrigger hlmBtn variant="outline">Edit profile</button>
-			<hlm-dialog-content *hlmDialogPortal="let ctx" hlmDialogDrag class="sm:max-w-sm">
+			<hlm-dialog-content *hlmDialogPortal="let ctx" hlmDialogDrag showMoveButton class="sm:max-w-sm">
 				<hlm-dialog-header hlmDialogDragHandle>
 					<h3 hlmDialogTitle>Edit profile</h3>
-					<p hlmDialogDescription>Drag the dialog by its header. Double click the header to centre it again.</p>
+					<p hlmDialogDescription>Drag the dialog by its header, or focus the move button and use the arrow keys.</p>
 				</hlm-dialog-header>
 				<hlm-field-group>
 					<hlm-field>

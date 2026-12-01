@@ -37,11 +37,41 @@ class DraggableDialogHost {
 }
 
 @Component({
+	imports: [
+		HlmDialog,
+		HlmDialogContent,
+		HlmDialogPortal,
+		HlmDialogHeader,
+		HlmDialogTitle,
+		HlmDialogDrag,
+		HlmDialogDragHandle,
+	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<hlm-dialog state="open">
+			<hlm-dialog-content
+				*hlmDialogPortal="let ctx"
+				hlmDialogDrag
+				showMoveButton
+				moveLabel="Verschieben"
+				style="width: 240px"
+			>
+				<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
+					<h3 hlmDialogTitle>Edit profile</h3>
+				</hlm-dialog-header>
+				<input data-testid="field" />
+			</hlm-dialog-content>
+		</hlm-dialog>
+	`,
+})
+class MoveButtonDialogHost {}
+
+@Component({
 	imports: [HlmDialog, HlmDialogContent, HlmDialogPortal, HlmDialogHeader, HlmDialogTitle],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-dialog state="open">
-			<hlm-dialog-content *hlmDialogPortal="let ctx" style="width: 240px">
+			<hlm-dialog-content *hlmDialogPortal="let ctx" showMoveButton style="width: 240px">
 				<hlm-dialog-header data-testid="handle"><h3 hlmDialogTitle>Plain</h3></hlm-dialog-header>
 			</hlm-dialog-content>
 		</hlm-dialog>
@@ -164,5 +194,38 @@ describe('HlmDialogDrag', () => {
 
 		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await waitFor(() => expect(document.querySelector('hlm-dialog-content')).toBeNull());
+	});
+
+	it('renders no move button by default', async () => {
+		await render(DraggableDialogHost);
+		await settle();
+		expect(document.querySelector('[data-slot="dialog-move"]')).toBeNull();
+	});
+
+	it('renders no move button without hlmDialogDrag', async () => {
+		await render(PlainDialogHost);
+		await settle();
+		expect(document.querySelector('[data-slot="dialog-move"]')).toBeNull();
+	});
+
+	it('renders a labelled and described move button after the content that moves the dialog with the keys', async () => {
+		await render(MoveButtonDialogHost);
+		await settle();
+		const button = document.querySelector<HTMLButtonElement>('[data-slot="dialog-move"]')!;
+		const field = document.querySelector<HTMLInputElement>('[data-testid="field"]')!;
+
+		expect(button.textContent?.trim()).toBe('Verschieben');
+		const description = document.getElementById(button.getAttribute('aria-describedby')!);
+		expect(description?.textContent).toBe('Use the arrow keys to move the dialog. Home centres it.');
+		expect(field.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		await waitFor(() => expect(document.activeElement).toBe(field));
+
+		const centred = pane().getBoundingClientRect();
+		button.focus();
+		// Without the theme the hidden description is laid out and fills the width, so move vertically.
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
 	});
 });

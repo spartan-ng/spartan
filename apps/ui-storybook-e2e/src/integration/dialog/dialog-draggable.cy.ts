@@ -94,4 +94,27 @@ describe('dialog--draggable', () => {
 		paneBox().then((box) => expectInsideViewport(box));
 		cy.screenshot('dialog-draggable-after-resize', { capture: 'viewport' });
 	});
+
+	it('moves with the arrow keys on the move button, centres with Home and still closes on Escape', () => {
+		cy.focused().should('have.attr', 'id', 'name');
+		paneBox().then((centred) => {
+			cy.get('[data-slot="dialog-move"]').should('have.attr', 'aria-describedby').and('not.be.empty');
+			cy.get('[data-slot="dialog-move"]').focus();
+			cy.realPress('ArrowRight');
+			cy.realPress('ArrowRight');
+			cy.realPress(['Shift', 'ArrowDown']);
+			paneBox().then((moved) => {
+				expect(moved.left - centred.left).to.be.closeTo(20, 1);
+				expect(moved.top - centred.top).to.be.closeTo(50, 1);
+			});
+			cy.realPress('Home');
+			paneBox().then((recentred) => {
+				expect(recentred.left).to.be.closeTo(centred.left, 1);
+				expect(recentred.top).to.be.closeTo(centred.top, 1);
+			});
+		});
+		cy.focused().should('have.attr', 'data-slot', 'dialog-move');
+		cy.realPress('Escape');
+		cy.findByRole('dialog').should('not.exist');
+	});
 });

@@ -8,7 +8,7 @@ import { classes } from '@spartan-ng/helm/utils';
 	hostDirectives: [
 		{
 			directive: BrnDialogDrag,
-			inputs: ['brnDialogDragDisabled: hlmAlertDialogDragDisabled', 'boundary'],
+			inputs: ['brnDialogDragDisabled: hlmAlertDialogDragDisabled', 'boundary', 'keyboardStep'],
 			outputs: ['moved'],
 		},
 	],

@@ -1,4 +1,4 @@
-import type { BooleanInput } from '@angular/cdk/coercion';
+import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
 import { CdkDrag } from '@angular/cdk/drag-drop';
 import { ViewportRuler } from '@angular/cdk/scrolling';
 import {
@@ -11,6 +11,7 @@ import {
 	inject,
 	input,
 	NgZone,
+	numberAttribute,
 	output,
 	signal,
 	untracked,
@@ -56,7 +57,13 @@ export class BrnDialogDrag {
 	/** The area the dialog stays inside while it moves, on window resize and when its content grows. */
 	public readonly boundary = input<BrnDialogDragBoundary>('viewport');
 
-	/** Emits the offset from the centred position when a move ends, and `{ x: 0, y: 0 }` after a double click recentres. */
+	/** Pixels per arrow key on the move button; Shift moves five times as far. */
+	public readonly keyboardStep = input<number, NumberInput>(10, { transform: numberAttribute });
+
+	/**
+	 * Emits the offset from the centred position when a pointer move ends, after each key on the move
+	 * button, and `{ x: 0, y: 0 }` after a double click or Home recentres the dialog.
+	 */
 	public readonly moved = output<BrnDialogDragPosition>();
 
 	protected readonly _moving = signal(false);
@@ -146,9 +153,22 @@ export class BrnDialogDrag {
 		this._cdkDrag.setFreeDragPosition({ x: x + dx, y: y + dy });
 	}
 
-	/** Recentres the dialog after a double click on a handle, and tells the listeners. */
+	/** Whether moving is turned off. */
+	public isDisabled(): boolean {
+		return this._cdkDrag.disabled;
+	}
+
+	/** Moves the dialog by (dx, dy) pixels, kept inside the boundary, and tells the listeners. */
+	public _moveBy(dx: number, dy: number): void {
+		if (this.isDisabled()) return;
+		const { x, y } = this.position();
+		this.moveTo({ x: x + dx, y: y + dy });
+		this.moved.emit(this.position());
+	}
+
+	/** Recentres the dialog after a double click on a handle or Home on the move button, and tells the listeners. */
 	public _recentre(): void {
-		if (this._cdkDrag.disabled) return;
+		if (this.isDisabled()) return;
 		this.reset();
 		this.moved.emit(this.position());
 	}

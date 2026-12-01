@@ -422,6 +422,15 @@ describe('BrnDialogDrag', () => {
 			expect(pane.getBoundingClientRect().left).toBeCloseTo(10, 0);
 			expect(pane.getBoundingClientRect().top).toBeCloseTo(20, 0);
 		});
+
+		// On a viewport change CDK alone would centre a pane larger than its boundary; the header stays reachable.
+		area.style.left = '30px';
+		window.dispatchEvent(new Event('resize'));
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		await waitFor(() => {
+			expect(pane.getBoundingClientRect().left).toBeCloseTo(30, 0);
+			expect(pane.getBoundingClientRect().top).toBeCloseTo(20, 0);
+		});
 		area.remove();
 	});
 

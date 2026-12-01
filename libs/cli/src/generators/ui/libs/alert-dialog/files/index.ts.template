@@ -3,6 +3,8 @@ import { HlmAlertDialogAction } from './lib/hlm-alert-dialog-action';
 import { HlmAlertDialogCancel } from './lib/hlm-alert-dialog-cancel';
 import { HlmAlertDialogContent } from './lib/hlm-alert-dialog-content';
 import { HlmAlertDialogDescription } from './lib/hlm-alert-dialog-description';
+import { HlmAlertDialogDrag } from './lib/hlm-alert-dialog-drag';
+import { HlmAlertDialogDragHandle } from './lib/hlm-alert-dialog-drag-handle';
 import { HlmAlertDialogFooter } from './lib/hlm-alert-dialog-footer';
 import { HlmAlertDialogHeader } from './lib/hlm-alert-dialog-header';
 import { HlmAlertDialogMedia } from './lib/hlm-alert-dialog-media';
@@ -16,6 +18,8 @@ export * from './lib/hlm-alert-dialog-action';
 export * from './lib/hlm-alert-dialog-cancel';
 export * from './lib/hlm-alert-dialog-content';
 export * from './lib/hlm-alert-dialog-description';
+export * from './lib/hlm-alert-dialog-drag';
+export * from './lib/hlm-alert-dialog-drag-handle';
 export * from './lib/hlm-alert-dialog-footer';
 export * from './lib/hlm-alert-dialog-header';
 export * from './lib/hlm-alert-dialog-media';
@@ -30,6 +34,8 @@ export const HlmAlertDialogImports = [
 	HlmAlertDialogCancel,
 	HlmAlertDialogContent,
 	HlmAlertDialogDescription,
+	HlmAlertDialogDrag,
+	HlmAlertDialogDragHandle,
 	HlmAlertDialogFooter,
 	HlmAlertDialogHeader,
 	HlmAlertDialogMedia,

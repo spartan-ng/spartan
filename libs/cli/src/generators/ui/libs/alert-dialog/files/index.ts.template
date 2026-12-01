@@ -8,6 +8,7 @@ import { HlmAlertDialogDragHandle } from './lib/hlm-alert-dialog-drag-handle';
 import { HlmAlertDialogFooter } from './lib/hlm-alert-dialog-footer';
 import { HlmAlertDialogHeader } from './lib/hlm-alert-dialog-header';
 import { HlmAlertDialogMedia } from './lib/hlm-alert-dialog-media';
+import { HlmAlertDialogMoveButton } from './lib/hlm-alert-dialog-move-button';
 import { HlmAlertDialogOverlay } from './lib/hlm-alert-dialog-overlay';
 import { HlmAlertDialogPortal } from './lib/hlm-alert-dialog-portal';
 import { HlmAlertDialogTitle } from './lib/hlm-alert-dialog-title';
@@ -23,6 +24,7 @@ export * from './lib/hlm-alert-dialog-drag-handle';
 export * from './lib/hlm-alert-dialog-footer';
 export * from './lib/hlm-alert-dialog-header';
 export * from './lib/hlm-alert-dialog-media';
+export * from './lib/hlm-alert-dialog-move-button';
 export * from './lib/hlm-alert-dialog-overlay';
 export * from './lib/hlm-alert-dialog-portal';
 export * from './lib/hlm-alert-dialog-title';
@@ -39,6 +41,7 @@ export const HlmAlertDialogImports = [
 	HlmAlertDialogFooter,
 	HlmAlertDialogHeader,
 	HlmAlertDialogMedia,
+	HlmAlertDialogMoveButton,
 	HlmAlertDialogOverlay,
 	HlmAlertDialogPortal,
 	HlmAlertDialogTitle,

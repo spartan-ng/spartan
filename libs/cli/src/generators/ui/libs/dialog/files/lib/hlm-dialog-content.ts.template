@@ -15,14 +15,36 @@ type HlmDialogContentContext = {
 	$dynamicComponentClass?: string;
 	$showCloseButton?: boolean;
 	$closeLabel?: string;
+	$draggable?: boolean;
+	$showMoveButton?: boolean;
+	$moveLabel?: string;
+	$moveDescription?: string;
 };
 
 let nextMoveDescriptionId = 0;
 
+const MOVE_BUTTON = `
+	@if (showMoveButton()) {
+		<button
+			hlmBtn
+			variant="ghost"
+			size="icon-sm"
+			[class]="showCloseButton() ? 'spartan-dialog-move' : 'spartan-dialog-close'"
+			data-slot="dialog-move"
+			brnDialogMoveButton
+			[attr.aria-describedby]="_moveDescriptionId"
+		>
+			<span class="sr-only">{{ moveLabel() }}</span>
+			<ng-icon name="lucideMove" />
+		</button>
+		<span class="sr-only" [id]="_moveDescriptionId">{{ moveDescription() }}</span>
+	}
+`;
+
 @Component({
 	selector: 'hlm-dialog-content',
 	exportAs: 'hlmDialogContent',
-	imports: [NgComponentOutlet, HlmButton, HlmDialogClose, BrnDialogMoveButton, NgIcon],
+	imports: [NgComponentOutlet, HlmButton, HlmDialogClose, BrnDialogDrag, BrnDialogMoveButton, NgIcon],
 	providers: [provideIcons({ lucideX, lucideMove })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	host: {
@@ -31,25 +53,21 @@ let nextMoveDescriptionId = 0;
 	},
 	template: `
 		@if (component) {
-			<ng-container [ngComponentOutlet]="component" />
+			@if (_draggable) {
+				<!-- The service's draggable option: the drag sits on this wrapper, around the opened component. -->
+				<div brnDialogDrag class="contents">
+					<ng-container [ngComponentOutlet]="component" />
+					${MOVE_BUTTON}
+				</div>
+			} @else {
+				<ng-container [ngComponentOutlet]="component" />
+			}
 		} @else {
 			<ng-content />
 		}
 
-		@if (_showMoveButton()) {
-			<button
-				hlmBtn
-				variant="ghost"
-				size="icon-sm"
-				class="spartan-dialog-move"
-				data-slot="dialog-move"
-				brnDialogMoveButton
-				[attr.aria-describedby]="_moveDescriptionId"
-			>
-				<span class="sr-only">{{ moveLabel() }}</span>
-				<ng-icon name="lucideMove" />
-			</button>
-			<span class="sr-only" [id]="_moveDescriptionId">{{ moveDescription() }}</span>
+		@if (!_draggable && _hasDrag) {
+			${MOVE_BUTTON}
 		}
 
 		@if (showCloseButton()) {
@@ -69,16 +87,21 @@ export class HlmDialogContent {
 	});
 	public readonly closeLabel = input<string>(this._dialogContext?.$closeLabel ?? 'Close');
 
-	/** Renders a move button for the keyboard, next to the close button. Needs `hlmDialogDrag` on this element. */
-	public readonly showMoveButton = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
-	public readonly moveLabel = input<string>('Move dialog');
-	public readonly moveDescription = input<string>('Use the arrow keys to move the dialog. Home centres it.');
-
-	private readonly _drag = inject(BrnDialogDrag, { self: true, optional: true });
-	protected readonly _moveDescriptionId = `hlm-dialog-move-description-${nextMoveDescriptionId++}`;
-	protected readonly _showMoveButton = computed(
-		() => this.showMoveButton() && !!this._drag && !this._drag.brnDialogDragDisabled(),
+	/**
+	 * Renders a move button for the keyboard, next to the close button (in its place when there is no
+	 * close button). Needs `hlmDialogDrag` on this element, or the service's `draggable` option.
+	 */
+	public readonly showMoveButton = input<boolean, BooleanInput>(this._dialogContext?.$showMoveButton ?? false, {
+		transform: booleanAttribute,
+	});
+	public readonly moveLabel = input<string>(this._dialogContext?.$moveLabel ?? 'Move dialog');
+	public readonly moveDescription = input<string>(
+		this._dialogContext?.$moveDescription ?? 'Use the arrow keys to move the dialog. Home centres it.',
 	);
+
+	protected readonly _hasDrag = !!inject(BrnDialogDrag, { self: true, optional: true });
+	protected readonly _draggable = !!this._dialogContext?.$draggable && !!this._dialogContext?.$component;
+	protected readonly _moveDescriptionId = `hlm-dialog-move-description-${nextMoveDescriptionId++}`;
 
 	public readonly state = computed(() => this._dialogRef?.state() ?? 'closed');
 

@@ -13,6 +13,11 @@ export type HlmDialogOptions<DialogContext = unknown> = BrnDialogOptions & {
 	contentClass?: string;
 	showCloseButton?: boolean;
 	closeLabel?: string;
+	/** Makes the dialog movable: put `hlmDialogDragHandle` on the opened component's header. */
+	draggable?: boolean;
+	showMoveButton?: boolean;
+	moveLabel?: string;
+	moveDescription?: string;
 	context?: DialogContext;
 };
 
@@ -35,6 +40,10 @@ export class HlmDialogService {
 				$dynamicComponentClass: options?.contentClass,
 				$showCloseButton: options?.showCloseButton,
 				$closeLabel: options?.closeLabel,
+				$draggable: options?.draggable,
+				$showMoveButton: options?.showMoveButton,
+				$moveLabel: options?.moveLabel,
+				$moveDescription: options?.moveDescription,
 			},
 		};
 

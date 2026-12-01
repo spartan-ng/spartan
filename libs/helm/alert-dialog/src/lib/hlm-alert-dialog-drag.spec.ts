@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import type { BrnDialogDragBoundary } from '@spartan-ng/brain/dialog';
 import { render, waitFor } from '@testing-library/angular';
 import { HlmAlertDialog } from './hlm-alert-dialog';
 import { HlmAlertDialogContent } from './hlm-alert-dialog-content';
 import { HlmAlertDialogDrag } from './hlm-alert-dialog-drag';
 import { HlmAlertDialogDragHandle } from './hlm-alert-dialog-drag-handle';
 import { HlmAlertDialogHeader } from './hlm-alert-dialog-header';
+import { HlmAlertDialogMoveButton } from './hlm-alert-dialog-move-button';
 import { HlmAlertDialogPortal } from './hlm-alert-dialog-portal';
 import { HlmAlertDialogTitle } from './hlm-alert-dialog-title';
 
@@ -17,56 +19,139 @@ import { HlmAlertDialogTitle } from './hlm-alert-dialog-title';
 		HlmAlertDialogTitle,
 		HlmAlertDialogDrag,
 		HlmAlertDialogDragHandle,
+		HlmAlertDialogMoveButton,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-alert-dialog state="open">
-			<hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx" hlmAlertDialogDrag style="width: 240px">
+			<hlm-alert-dialog-content
+				*hlmAlertDialogPortal="let ctx"
+				hlmAlertDialogDrag
+				[hlmAlertDialogDragDisabled]="disabled()"
+				[boundary]="boundary()"
+				(moved)="moves.push($event)"
+				style="display: block; width: 240px; height: 120px"
+			>
 				<hlm-alert-dialog-header hlmAlertDialogDragHandle data-testid="handle">
 					<h2 hlmAlertDialogTitle>Delete?</h2>
 				</hlm-alert-dialog-header>
+				<button hlmAlertDialogMoveButton data-testid="move">Move</button>
 			</hlm-alert-dialog-content>
 		</hlm-alert-dialog>
 	`,
 })
-class DraggableAlertDialogHost {}
+class DraggableAlertDialogHost {
+	public readonly disabled = signal(false);
+	public readonly boundary = signal<BrnDialogDragBoundary>('viewport');
+	public readonly moves: { x: number; y: number }[] = [];
+}
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+const handle = () => document.querySelector<HTMLElement>('[data-testid="handle"]')!;
+const pane = () => handle().closest<HTMLElement>('.cdk-overlay-pane')!;
+
+function drag(element: HTMLElement, dx: number, dy: number): void {
+	const rect = element.getBoundingClientRect();
+	const init = (x: number, y: number, buttons: number): MouseEventInit => ({
+		bubbles: true,
+		cancelable: true,
+		clientX: x,
+		clientY: y,
+		button: 0,
+		buttons,
+		detail: 1,
+		view: window,
+	});
+	const x = rect.left + 5;
+	const y = rect.top + 5;
+	element.dispatchEvent(new MouseEvent('mousedown', init(x, y, 1)));
+	for (let step = 1; step <= 4; step++) {
+		document.dispatchEvent(new MouseEvent('mousemove', init(x + (dx * step) / 4, y + (dy * step) / 4, 1)));
+	}
+	document.dispatchEvent(new MouseEvent('mouseup', init(x + dx, y + dy, 0)));
+}
+
+async function open() {
+	const view = await render(DraggableAlertDialogHost);
+	await waitFor(() => expect(handle()).toBeTruthy());
+	for (let i = 0; i < 3; i++) await nextFrame();
+	return view;
+}
 
 describe('HlmAlertDialogDrag', () => {
 	afterEach(() => {
 		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
 	});
 
-	it('moves an alert dialog by its header', async () => {
-		await render(DraggableAlertDialogHost);
-		await waitFor(() => expect(document.querySelector('[data-testid="handle"]')).toBeTruthy());
-		for (let i = 0; i < 3; i++) await nextFrame();
-		const handle = document.querySelector<HTMLElement>('[data-testid="handle"]')!;
-		const pane = handle.closest<HTMLElement>('.cdk-overlay-pane')!;
-		const before = pane.getBoundingClientRect();
-		const rect = handle.getBoundingClientRect();
-		const init = (x: number, y: number, buttons: number): MouseEventInit => ({
-			bubbles: true,
-			cancelable: true,
-			clientX: x,
-			clientY: y,
-			button: 0,
-			buttons,
-			detail: 1,
-			view: window,
-		});
+	it('moves an alert dialog by its header and emits moved', async () => {
+		const { fixture } = await open();
+		const before = pane().getBoundingClientRect();
 
-		handle.dispatchEvent(new MouseEvent('mousedown', init(rect.left + 5, rect.top + 5, 1)));
-		for (let step = 1; step <= 4; step++) {
-			document.dispatchEvent(new MouseEvent('mousemove', init(rect.left + 5 + step * 5, rect.top + 5 + step * 4, 1)));
-		}
-		document.dispatchEvent(new MouseEvent('mouseup', init(rect.left + 25, rect.top + 21, 0)));
+		drag(handle(), 20, 16);
 		await nextFrame();
 
-		const after = pane.getBoundingClientRect();
+		const after = pane().getBoundingClientRect();
 		expect(after.left - before.left).toBeCloseTo(20, 0);
 		expect(after.top - before.top).toBeCloseTo(16, 0);
-		expect(handle.getAttribute('data-slot')).toBe('alert-dialog-drag-handle');
+		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 16 }]);
+	});
+
+	it('keeps the header slot and marks the handle with its own attribute and the move cursor', async () => {
+		await open();
+
+		expect(handle().getAttribute('data-slot')).toBe('alert-dialog-header');
+		expect(handle().hasAttribute('data-drag-handle')).toBe(true);
+		expect(handle().classList).toContain('cursor-move');
+		expect(handle().classList).toContain('select-none');
+		expect(handle().classList).toContain('touch-none');
+	});
+
+	it('styles the content while it moves', async () => {
+		await open();
+		const content = document.querySelector('hlm-alert-dialog-content')!;
+		expect(content.classList).toContain('data-moving:cursor-move');
+		expect(content.classList).toContain('data-moving:select-none');
+	});
+
+	it('does not move while hlmAlertDialogDragDisabled is set', async () => {
+		const { fixture } = await open();
+		fixture.componentInstance.disabled.set(true);
+		fixture.detectChanges();
+		const before = pane().getBoundingClientRect();
+
+		drag(handle(), 20, 16);
+		await nextFrame();
+
+		expect(pane().getBoundingClientRect().left).toBe(before.left);
+		expect(fixture.componentInstance.moves).toEqual([]);
+	});
+
+	it('stays inside the boundary input', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:10px;top:20px;width:150px;height:80px';
+		document.body.appendChild(area);
+		const { fixture } = await open();
+
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
+
+		await waitFor(() => {
+			expect(pane().getBoundingClientRect().left).toBeCloseTo(10, 0);
+			expect(pane().getBoundingClientRect().top).toBeCloseTo(20, 0);
+		});
+		area.remove();
+	});
+
+	it('moves with the arrow keys on hlmAlertDialogMoveButton and centres with Home', async () => {
+		await open();
+		const button = document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
+		expect(button.getAttribute('data-slot')).toBe('alert-dialog-move');
+		const centred = pane().getBoundingClientRect();
+
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
 	});
 });

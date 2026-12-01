@@ -23,24 +23,6 @@ type HlmDialogContentContext = {
 
 let nextMoveDescriptionId = 0;
 
-const MOVE_BUTTON = `
-	@if (showMoveButton()) {
-		<button
-			hlmBtn
-			variant="ghost"
-			size="icon-sm"
-			[class]="showCloseButton() ? 'spartan-dialog-move' : 'spartan-dialog-close'"
-			data-slot="dialog-move"
-			brnDialogMoveButton
-			[attr.aria-describedby]="_moveDescriptionId"
-		>
-			<span class="sr-only">{{ moveLabel() }}</span>
-			<ng-icon name="lucideMove" />
-		</button>
-		<span class="sr-only" [id]="_moveDescriptionId">{{ moveDescription() }}</span>
-	}
-`;
-
 @Component({
 	selector: 'hlm-dialog-content',
 	exportAs: 'hlmDialogContent',
@@ -57,7 +39,22 @@ const MOVE_BUTTON = `
 				<!-- The service's draggable option: the drag sits on this wrapper, around the opened component. -->
 				<div brnDialogDrag class="contents">
 					<ng-container [ngComponentOutlet]="component" />
-					${MOVE_BUTTON}
+					@if (showMoveButton()) {
+						<button
+							hlmBtn
+							variant="ghost"
+							size="icon-sm"
+							[class.spartan-dialog-move]="showCloseButton()"
+							[class.spartan-dialog-close]="!showCloseButton()"
+							data-slot="dialog-move"
+							brnDialogMoveButton
+							[attr.aria-describedby]="_moveDescriptionId"
+						>
+							<span class="sr-only">{{ moveLabel() }}</span>
+							<ng-icon name="lucideMove" />
+						</button>
+						<span class="sr-only" [id]="_moveDescriptionId">{{ moveDescription() }}</span>
+					}
 				</div>
 			} @else {
 				<ng-container [ngComponentOutlet]="component" />
@@ -67,7 +64,22 @@ const MOVE_BUTTON = `
 		}
 
 		@if (!_draggable && _hasDrag) {
-			${MOVE_BUTTON}
+			@if (showMoveButton()) {
+				<button
+					hlmBtn
+					variant="ghost"
+					size="icon-sm"
+					[class.spartan-dialog-move]="showCloseButton()"
+					[class.spartan-dialog-close]="!showCloseButton()"
+					data-slot="dialog-move"
+					brnDialogMoveButton
+					[attr.aria-describedby]="_moveDescriptionId"
+				>
+					<span class="sr-only">{{ moveLabel() }}</span>
+					<ng-icon name="lucideMove" />
+				</button>
+				<span class="sr-only" [id]="_moveDescriptionId">{{ moveDescription() }}</span>
+			}
 		}
 
 		@if (showCloseButton()) {

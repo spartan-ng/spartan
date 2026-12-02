@@ -208,7 +208,9 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">viewChild(BrnDialogDrag)</code>
 				or with
 				<code class="${hlmCode}">#drag="brnDialogDrag"</code>
-				in its template. Use one of the two ways, not both on one dialog.
+				in its template. Use either the host directive or
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				on an element of the template, not both on one dialog.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

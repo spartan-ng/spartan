@@ -44,6 +44,20 @@ const dragHandle = (dx: number, dy: number) => {
 	});
 };
 
+/** The move button's description: the element its aria-describedby names holds the keys it handles. */
+const expectMoveDescription = () =>
+	cy
+		.findByRole('button', { name: 'Move' })
+		.invoke('attr', 'aria-describedby')
+		.then((id) => {
+			expect(id, 'aria-describedby').to.be.a('string').and.not.be.empty;
+			cy.document().then((doc) =>
+				expect(doc.getElementById(id as string)?.textContent?.trim(), 'description').to.equal(
+					'Use the arrow keys to move the dialog. Home centres it.',
+				),
+			);
+		});
+
 /** Presses on the handle, moves the pointer by 1 and then 2 pixels (below the drag threshold) and releases it. */
 const pressWithJitter = () => {
 	cy.get(HANDLE).then(($handle) => {
@@ -136,7 +150,7 @@ describe('dialog--draggable', () => {
 	it('moves with the arrow keys on the move button, centres with Home and still closes on Escape', () => {
 		openCentred().then((centred) => {
 			cy.focused().should('have.attr', 'id', 'name');
-			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
+			expectMoveDescription();
 			cy.findByRole('button', { name: 'Move' }).focus();
 			cy.realPress('ArrowRight');
 			cy.realPress('ArrowRight');
@@ -174,7 +188,7 @@ describe('dialog--draggable-dynamic-component', () => {
 				expect(moved.top - centred.top).to.be.closeTo(-120, 1);
 			});
 
-			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
+			expectMoveDescription();
 			cy.findByRole('button', { name: 'Move' }).focus();
 			cy.realPress('Home');
 			expectPane((recentred) => {

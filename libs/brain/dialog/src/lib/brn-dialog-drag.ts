@@ -17,6 +17,8 @@ import {
 	signal,
 	untracked,
 } from '@angular/core';
+import { merge, Observable } from 'rxjs';
+import { debounceTime } from 'rxjs/operators';
 import { registerBrnDialogDragControl } from './brn-dialog-drag-control';
 
 /**
@@ -122,20 +124,18 @@ export class BrnDialogDrag {
 
 			this._zone.runOutsideAngular(() => {
 				// The content grows or shrinks.
-				const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this._contain());
-				resizeObserver?.observe(pane);
-
-				// The window changes size. The timeout lets CDK's own check run first.
-				let pending: ReturnType<typeof setTimeout> | undefined;
-				const viewportChange = viewportRuler.change(10).subscribe(() => {
-					clearTimeout(pending);
-					pending = setTimeout(() => this._contain());
+				const contentResize = new Observable<void>((subscriber) => {
+					if (typeof ResizeObserver === 'undefined') return undefined;
+					const observer = new ResizeObserver(() => subscriber.next());
+					observer.observe(pane);
+					return () => observer.disconnect();
 				});
+				// The window changes size. The debounce lets CDK's own check run first.
+				const windowResize = viewportRuler.change(10).pipe(debounceTime(0));
+				const subscription = merge(contentResize, windowResize).subscribe(() => this._contain());
 
 				destroyRef.onDestroy(() => {
-					resizeObserver?.disconnect();
-					viewportChange.unsubscribe();
-					clearTimeout(pending);
+					subscription.unsubscribe();
 					// A disposed drag has no element left: `reset()` after closing must not reach it.
 					this._dragRef = null;
 					dragRef.dispose();

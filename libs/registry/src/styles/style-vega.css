@@ -551,10 +551,6 @@
 		@apply absolute end-4 top-4;
 	}
 
-	.spartan-dialog-move {
-		@apply absolute end-12 top-4;
-	}
-
 	.spartan-dialog-header {
 		@apply gap-2;
 	}

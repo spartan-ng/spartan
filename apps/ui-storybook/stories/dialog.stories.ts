@@ -4,7 +4,7 @@ import { lucideCheck } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext, provideBrnDialogDefaultOptions } from '@spartan-ng/brain/dialog';
 import { HlmButton, HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmContextMenuImports } from '@spartan-ng/helm/context-menu';
-import { HlmDialog, HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmDialog, HlmDialogDrag, HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
@@ -65,7 +65,7 @@ export const Draggable: Story = {
 		template: `
     <hlm-dialog>
     <button hlmDialogTrigger hlmBtn variant='outline'>Edit profile</button>
-    <hlm-dialog-content *hlmDialogPortal='let ctx' hlmDialogDrag showMoveButton class='sm:max-w-sm'>
+    <hlm-dialog-content *hlmDialogPortal='let ctx' hlmDialogDrag class='sm:max-w-sm'>
         <hlm-dialog-header hlmDialogDragHandle>
           <h3 hlmDialogTitle>Edit profile</h3>
           <p hlmDialogDescription>Drag the dialog by its header, or focus the move button and use the arrow keys. Double click the header or press Home to centre it again.</p>
@@ -81,12 +81,74 @@ export const Draggable: Story = {
           </div>
         </div>
         <hlm-dialog-footer>
+          <button hlmBtn variant='ghost' hlmDialogMoveButton aria-describedby='dialog-move-hint'>Move</button>
+          <span class='sr-only' id='dialog-move-hint'>Use the arrow keys to move the dialog. Home centres it.</span>
           <button hlmBtn variant='outline' hlmDialogClose>Cancel</button>
           <button hlmBtn type='submit'>Save changes</button>
         </hlm-dialog-footer>
     </hlm-dialog-content>
     </hlm-dialog>
     `,
+	}),
+};
+
+@Component({
+	selector: 'draggable-dynamic-content',
+	imports: [HlmDialogImports, HlmButtonImports, HlmInput, HlmLabel],
+	hostDirectives: [HlmDialogDrag],
+	template: `
+		<hlm-dialog-header hlmDialogDragHandle>
+			<h3 hlmDialogTitle>Edit profile</h3>
+			<p hlmDialogDescription>
+				Opened through HlmDialogService. Drag it by its header, or focus the move button and use the arrow keys.
+			</p>
+		</hlm-dialog-header>
+		<div class="grid gap-2">
+			<label hlmLabel for="dynamic-name">Name</label>
+			<input hlmInput id="dynamic-name" value="Pedro Duarte" />
+		</div>
+		<hlm-dialog-footer>
+			<button hlmBtn variant="ghost" hlmDialogMoveButton aria-describedby="dynamic-move-hint">Move</button>
+			<span class="sr-only" id="dynamic-move-hint">Use the arrow keys to move the dialog. Home centres it.</span>
+			<button hlmBtn variant="outline" (click)="close()">Cancel</button>
+		</hlm-dialog-footer>
+	`,
+	host: {
+		class: 'flex flex-col gap-4',
+	},
+})
+class DraggableDynamicContent {
+	private readonly _dialogRef = inject(BrnDialogRef);
+
+	public close() {
+		this._dialogRef.close();
+	}
+}
+
+@Component({
+	selector: 'draggable-dynamic-component-story',
+	imports: [HlmButton],
+	template: `
+		<button hlmBtn variant="outline" (click)="open()">Edit profile</button>
+	`,
+})
+class DraggableDynamicStory {
+	private readonly _hlmDialogService = inject(HlmDialogService);
+
+	public open() {
+		this._hlmDialogService.open(DraggableDynamicContent, { contentClass: 'sm:max-w-sm' });
+	}
+}
+
+export const DraggableDynamicComponent: Story = {
+	name: 'Draggable Dynamic Component',
+	decorators: [
+		moduleMetadata({
+			imports: [DraggableDynamicStory],
+		}),
+	],
+	render: () => ({
+		template: '<draggable-dynamic-component-story />',
 	}),
 };
 

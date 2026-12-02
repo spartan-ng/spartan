@@ -156,33 +156,27 @@ export const routeMeta: RouteMeta = {
 				stays where the overlay puts it: moving is off for it.
 			</p>
 			<p class="${hlmP} mb-6">
-				For the keyboard, add
-				<code class="${hlmCode}">showMoveButton</code>
-				to the dialog content. The move button comes after the content in the tab order, so the first field still gets
-				the initial focus. It does nothing on a click: while it has focus, the arrow keys move the dialog, Shift with an
-				arrow key moves it five times as far, Home centres it, and Escape still closes the dialog. Set its accessible
-				name with
-				<code class="${hlmCode}">moveLabel</code>
-				and its description with
-				<code class="${hlmCode}">moveDescription</code>
-				. While moving is turned off the button stays, marked disabled, and only
+				For the keyboard, place a button with
+				<code class="${hlmCode}">hlmDialogMoveButton</code>
+				in the content, with an accessible name and, through
+				<code class="${hlmCode}">aria-describedby</code>
+				, a description of its keys. Place it after the fields, so the first field still gets the initial focus. It does
+				nothing on a click: while it has focus, the arrow keys move the dialog, Shift with an arrow key moves it five
+				times as far, Home centres it, and Escape still closes the dialog. While moving is turned off the button stays,
+				marked disabled, and only
 				<code class="${hlmCode}">reset()</code>
 				centres the dialog.
 			</p>
 			<p class="${hlmP} mb-6">
-				A dialog opened through
+				To move a dialog opened through
 				<code class="${hlmCode}">HlmDialogService</code>
-				becomes movable with the
-				<code class="${hlmCode}">draggable</code>
-				option; put
+				, give the opened component
+				<code class="${hlmCode}">hostDirectives: [HlmDialogDrag]</code>
+				, and put
 				<code class="${hlmCode}">hlmDialogDragHandle</code>
-				on the header of the opened component. The service also takes
-				<code class="${hlmCode}">showMoveButton</code>
-				,
-				<code class="${hlmCode}">moveLabel</code>
-				and
-				<code class="${hlmCode}">moveDescription</code>
-				.
+				on its header and, for the keyboard, a button with
+				<code class="${hlmCode}">hlmDialogMoveButton</code>
+				in its template.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

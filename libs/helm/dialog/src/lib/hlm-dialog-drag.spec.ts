@@ -6,6 +6,7 @@ import { HlmDialogContent } from './hlm-dialog-content';
 import { HlmDialogDrag } from './hlm-dialog-drag';
 import { HlmDialogDragHandle } from './hlm-dialog-drag-handle';
 import { HlmDialogHeader } from './hlm-dialog-header';
+import { HlmDialogMoveButton } from './hlm-dialog-move-button';
 import { HlmDialogPortal } from './hlm-dialog-portal';
 import { HlmDialogTitle } from './hlm-dialog-title';
 import { HlmDialogService } from './hlm-dialog.service';
@@ -52,6 +53,7 @@ class DraggableDialogHost {
 		HlmDialogTitle,
 		HlmDialogDrag,
 		HlmDialogDragHandle,
+		HlmDialogMoveButton,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
@@ -60,14 +62,14 @@ class DraggableDialogHost {
 				*hlmDialogPortal="let ctx"
 				hlmDialogDrag
 				[hlmDialogDragDisabled]="disabled()"
-				showMoveButton
-				moveLabel="Verschieben"
 				style="width: 240px"
 			>
 				<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
 					<h3 hlmDialogTitle>Edit profile</h3>
 				</hlm-dialog-header>
 				<input data-testid="field" />
+				<button hlmDialogMoveButton aria-describedby="move-hint" data-testid="move">Verschieben</button>
+				<span id="move-hint">Arrow keys move the dialog.</span>
 			</hlm-dialog-content>
 		</hlm-dialog>
 	`,
@@ -81,7 +83,7 @@ class MoveButtonDialogHost {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-dialog state="open">
-			<hlm-dialog-content *hlmDialogPortal="let ctx" showMoveButton style="width: 240px">
+			<hlm-dialog-content *hlmDialogPortal="let ctx" style="width: 240px">
 				<hlm-dialog-header data-testid="handle"><h3 hlmDialogTitle>Plain</h3></hlm-dialog-header>
 			</hlm-dialog-content>
 		</hlm-dialog>
@@ -90,13 +92,16 @@ class MoveButtonDialogHost {
 class PlainDialogHost {}
 
 @Component({
-	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDragHandle],
+	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDragHandle, HlmDialogMoveButton],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	hostDirectives: [HlmDialogDrag],
+	host: { 'data-testid': 'service-content', style: 'display: block' },
 	template: `
 		<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
 			<h3 hlmDialogTitle>From the service</h3>
 		</hlm-dialog-header>
+		<input data-testid="field" />
+		<button hlmDialogMoveButton data-testid="move">Move</button>
 	`,
 })
 class DraggableServiceContent {}
@@ -193,16 +198,49 @@ describe('HlmDialogDrag', () => {
 		expect(pane().style.transform).toBe('');
 	});
 
-	it('moves a dialog opened through HlmDialogService', async () => {
+	it('moves a dialog opened through HlmDialogService by its header and by the move button of its component', async () => {
 		await render('', {});
 		const ref = TestBed.inject(HlmDialogService).open(DraggableServiceContent);
 		await settle();
-		const before = pane().getBoundingClientRect();
+		const centred = pane().getBoundingClientRect();
 
 		drag(handle(), -20, 10);
 		await nextFrame();
+		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(-20, 0);
 
-		expect(pane().getBoundingClientRect().left - before.left).toBeCloseTo(-20, 0);
+		const button = document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
+		ref.forceClose();
+	});
+
+	it('styles the component of a service dialog with data-moving through the host directive', async () => {
+		await render('', {});
+		const ref = TestBed.inject(HlmDialogService).open(DraggableServiceContent);
+		await settle();
+		const content = document.querySelector<HTMLElement>('[data-testid="service-content"]')!;
+		expect(content.classList).toContain('data-moving:cursor-move');
+		expect(content.classList).toContain('data-moving:select-none');
+
+		const rect = handle().getBoundingClientRect();
+		const init = (x: number, buttons: number): MouseEventInit => ({
+			bubbles: true,
+			cancelable: true,
+			clientX: x,
+			clientY: rect.top + 5,
+			button: 0,
+			buttons,
+			detail: 1,
+			view: window,
+		});
+		handle().dispatchEvent(new MouseEvent('mousedown', init(rect.left + 5, 1)));
+		document.dispatchEvent(new MouseEvent('mousemove', init(rect.left + 25, 1)));
+		document.dispatchEvent(new MouseEvent('mousemove', init(rect.left + 35, 1)));
+		await waitFor(() => expect(content.hasAttribute('data-moving')).toBe(true));
+		document.dispatchEvent(new MouseEvent('mouseup', init(rect.left + 35, 0)));
+		await waitFor(() => expect(content.hasAttribute('data-moving')).toBe(false));
 		ref.forceClose();
 	});
 
@@ -220,33 +258,20 @@ describe('HlmDialogDrag', () => {
 		await waitFor(() => expect(document.querySelector('hlm-dialog-content')).toBeNull());
 	});
 
-	it('renders no move button by default', async () => {
-		await render(DraggableDialogHost);
-		await settle();
-		expect(document.querySelector('[data-slot="dialog-move"]')).toBeNull();
-	});
-
-	it('renders no move button without hlmDialogDrag', async () => {
-		await render(PlainDialogHost);
-		await settle();
-		expect(document.querySelector('[data-slot="dialog-move"]')).toBeNull();
-	});
-
-	it('renders a labelled and described move button after the content that moves the dialog with the keys', async () => {
+	it('moves with the arrow keys on the move button the author placed, after the first field', async () => {
 		await render(MoveButtonDialogHost);
 		await settle();
-		const button = document.querySelector<HTMLButtonElement>('[data-slot="dialog-move"]')!;
+		const button = document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
 		const field = document.querySelector<HTMLInputElement>('[data-testid="field"]')!;
 
-		expect(button.textContent?.trim()).toBe('Verschieben');
-		const description = document.getElementById(button.getAttribute('aria-describedby')!);
-		expect(description?.textContent).toBe('Use the arrow keys to move the dialog. Home centres it.');
-		expect(field.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(button.getAttribute('type')).toBe('button');
+		expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toBe(
+			'Arrow keys move the dialog.',
+		);
 		await waitFor(() => expect(document.activeElement).toBe(field));
 
 		const centred = pane().getBoundingClientRect();
 		button.focus();
-		// Without the theme the hidden description is laid out and fills the width, so move vertically.
 		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
 		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
 		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
@@ -275,34 +300,9 @@ describe('HlmDialogDrag', () => {
 		expect(handle().classList).toContain('data-disabled:select-auto');
 	});
 
-	it('makes a dialog opened through the service with draggable movable by the header, the keys and a double click', async () => {
+	it('leaves a dialog opened through the service with a component without HlmDialogDrag as it was', async () => {
 		await render('', {});
-		const ref = TestBed.inject(HlmDialogService).open(ServiceContentWithHandle, {
-			draggable: true,
-			showMoveButton: true,
-			moveLabel: 'Move it',
-		});
-		await settle();
-		const centred = pane().getBoundingClientRect();
-
-		drag(handle(), 20, 15);
-		await nextFrame();
-		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(15, 0);
-
-		handle().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
-		await nextFrame();
-		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
-
-		const button = document.querySelector<HTMLButtonElement>('[data-slot="dialog-move"]')!;
-		expect(button.textContent?.trim()).toBe('Move it');
-		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
-		ref.forceClose();
-	});
-
-	it('leaves a dialog opened through the service without draggable as it was', async () => {
-		await render('', {});
-		const ref = TestBed.inject(HlmDialogService).open(ServiceContentWithHandle, { showMoveButton: true });
+		const ref = TestBed.inject(HlmDialogService).open(ServiceContentWithHandle);
 		await settle();
 		const before = pane().getBoundingClientRect();
 
@@ -310,27 +310,14 @@ describe('HlmDialogDrag', () => {
 		await nextFrame();
 
 		expect(pane().getBoundingClientRect().top).toBe(before.top);
-		expect(document.querySelector('[data-slot="dialog-move"]')).toBeNull();
-		ref.forceClose();
-	});
-
-	it('puts the move button in the close button place when there is no close button', async () => {
-		await render('', {});
-		const ref = TestBed.inject(HlmDialogService).open(ServiceContentWithHandle, {
-			draggable: true,
-			showMoveButton: true,
-			showCloseButton: false,
-		});
-		await settle();
-
-		expect(document.querySelector('[data-slot="dialog-move"]')!.classList).toContain('spartan-dialog-close');
+		expect(pane().style.transform).toBe('');
 		ref.forceClose();
 	});
 
 	it('keeps the move button, marked disabled, while moving is turned off, so the focus stays on it', async () => {
 		const { fixture } = await render(MoveButtonDialogHost);
 		await settle();
-		const button = document.querySelector<HTMLButtonElement>('[data-slot="dialog-move"]')!;
+		const button = document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
 		button.focus();
 
 		fixture.componentInstance.disabled.set(true);

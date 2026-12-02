@@ -6,6 +6,7 @@ import { HlmDialogDrag } from './lib/hlm-dialog-drag';
 import { HlmDialogDragHandle } from './lib/hlm-dialog-drag-handle';
 import { HlmDialogFooter } from './lib/hlm-dialog-footer';
 import { HlmDialogHeader } from './lib/hlm-dialog-header';
+import { HlmDialogMoveButton } from './lib/hlm-dialog-move-button';
 import { HlmDialogOverlay } from './lib/hlm-dialog-overlay';
 import { HlmDialogPortal } from './lib/hlm-dialog-portal';
 import { HlmDialogTitle } from './lib/hlm-dialog-title';
@@ -19,6 +20,7 @@ export * from './lib/hlm-dialog-drag';
 export * from './lib/hlm-dialog-drag-handle';
 export * from './lib/hlm-dialog-footer';
 export * from './lib/hlm-dialog-header';
+export * from './lib/hlm-dialog-move-button';
 export * from './lib/hlm-dialog-overlay';
 export * from './lib/hlm-dialog-portal';
 export * from './lib/hlm-dialog-title';
@@ -38,4 +40,5 @@ export const HlmDialogImports = [
 	HlmDialogClose,
 	HlmDialogDrag,
 	HlmDialogDragHandle,
+	HlmDialogMoveButton,
 ] as const;

@@ -136,8 +136,8 @@ describe('dialog--draggable', () => {
 	it('moves with the arrow keys on the move button, centres with Home and still closes on Escape', () => {
 		openCentred().then((centred) => {
 			cy.focused().should('have.attr', 'id', 'name');
-			cy.get('[data-slot="dialog-move"]').should('have.attr', 'aria-describedby').and('not.be.empty');
-			cy.get('[data-slot="dialog-move"]').focus();
+			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
+			cy.findByRole('button', { name: 'Move' }).focus();
 			cy.realPress('ArrowRight');
 			cy.realPress('ArrowRight');
 			cy.realPress(['Shift', 'ArrowDown']);
@@ -151,7 +151,37 @@ describe('dialog--draggable', () => {
 				expect(recentred.top).to.be.closeTo(centred.top, 1);
 			});
 		});
-		cy.focused().should('have.attr', 'data-slot', 'dialog-move');
+		cy.focused().should('have.text', 'Move');
+		cy.realPress('Escape');
+		cy.findByRole('dialog').should('not.exist');
+	});
+});
+
+describe('dialog--draggable-dynamic-component', () => {
+	beforeEach(() => {
+		cy.viewport(1280, 800);
+		cy.visit('/iframe.html?id=dialog--draggable-dynamic-component');
+	});
+
+	it('moves a dialog opened through the service by its header and with the keys, and still closes on Escape', () => {
+		openCentred().then((centred) => {
+			cy.focused().should('have.attr', 'id', 'dynamic-name');
+			dragHandle(-200, -120);
+			expectPane((moved) => {
+				expect(moved.left - centred.left).to.be.closeTo(-200, 1);
+				expect(moved.top - centred.top).to.be.closeTo(-120, 1);
+			});
+
+			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
+			cy.findByRole('button', { name: 'Move' }).focus();
+			cy.realPress('Home');
+			expectPane((recentred) => {
+				expect(recentred.left).to.be.closeTo(centred.left, 1);
+				expect(recentred.top).to.be.closeTo(centred.top, 1);
+			});
+			cy.realPress('ArrowRight');
+			expectPane((moved) => expect(moved.left - centred.left).to.be.closeTo(10, 1));
+		});
 		cy.realPress('Escape');
 		cy.findByRole('dialog').should('not.exist');
 	});

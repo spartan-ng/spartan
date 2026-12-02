@@ -1,19 +1,22 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDownload, lucideWrapText } from '@ng-icons/lucide';
+import { lucideDownload, lucideFileCode, lucideWrapText } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
 
 @Component({
 	selector: 'spartan-code-block-preview',
 	imports: [HlmCodeBlockImports, HlmButton, NgIcon],
-	providers: [provideIcons({ lucideDownload, lucideWrapText })],
+	providers: [provideIcons({ lucideDownload, lucideFileCode, lucideWrapText })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="w-full max-w-lg">
 			<hlm-code-block>
 				<hlm-code-block-header>
-					<hlm-code-block-title>app/hello.component.ts</hlm-code-block-title>
+					<hlm-code-block-title>
+						<ng-icon name="lucideFileCode" />
+						app/hello.component.ts
+					</hlm-code-block-title>
 					<hlm-code-block-actions>
 						<button
 							hlmBtn

@@ -1,10 +1,12 @@
 import { Dir } from '@angular/cdk/bidi';
-import { CdkDrag, type CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { CdkDrag, type CdkDragDrop, CdkDropList, DragRef } from '@angular/cdk/drag-drop';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { ViewportRuler } from '@angular/cdk/scrolling';
 import { ChangeDetectionStrategy, Component, ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
 import { userEvent } from '@vitest/browser/context';
+import { finalize } from 'rxjs/operators';
 import { BrnDialog } from './brn-dialog';
 import { BrnDialogClose } from './brn-dialog-close';
 import { BrnDialogContent } from './brn-dialog-content';
@@ -265,8 +267,8 @@ async function settled(pane: HTMLElement): Promise<void> {
 	}
 }
 
-async function openDraggable() {
-	const view = await render(DraggableDialog);
+async function openDraggable(componentProperties: Partial<DraggableDialog> = {}) {
+	const view = await render(DraggableDialog, { componentProperties });
 	await waitFor(() => expect(byTestId('handle')).toBeTruthy());
 	await settled(paneOf(byTestId('content')));
 	return view;
@@ -275,6 +277,8 @@ async function openDraggable() {
 describe('BrnDialogDrag', () => {
 	afterEach(() => {
 		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
 	it('moves the overlay pane, not the content, by a handle that is projected into a template dialog', async () => {
@@ -293,14 +297,34 @@ describe('BrnDialogDrag', () => {
 		expect(fixture.componentInstance.moves).toEqual([{ x: 40, y: 30 }]);
 	});
 
-	it('moves a dialog whose handle is rendered after the dialog opened', async () => {
-		const { fixture } = await openDraggable();
-		fixture.componentInstance.showHeader.set(false);
-		fixture.detectChanges();
-		await nextFrame();
+	it('moves a dialog that opened without a handle by a handle rendered later', async () => {
+		const { fixture } = await render(DraggableDialog, { componentProperties: { showHeader: signal(false) } });
+		await waitFor(() => expect(byTestId('content')).toBeTruthy());
+		const pane = paneOf(byTestId('content'));
+		await settled(pane);
+		expect(document.querySelector('[data-testid="handle"]')).toBeNull();
+
 		fixture.componentInstance.showHeader.set(true);
 		fixture.detectChanges();
+		await waitFor(() => expect(byTestId('handle')).toBeTruthy());
+
+		const before = pane.getBoundingClientRect();
+		drag(byTestId('title'), -50, 30);
 		await nextFrame();
+
+		expect(pane.getBoundingClientRect().left - before.left).toBeCloseTo(-50, 0);
+	});
+
+	it('moves by a handle rendered again after it was removed', async () => {
+		const { fixture } = await openDraggable();
+		const first = byTestId('handle');
+		fixture.componentInstance.showHeader.set(false);
+		fixture.detectChanges();
+		await waitFor(() => expect(document.querySelector('[data-testid="handle"]')).toBeNull());
+		fixture.componentInstance.showHeader.set(true);
+		fixture.detectChanges();
+		await waitFor(() => expect(byTestId('handle')).toBeTruthy());
+		expect(byTestId('handle')).not.toBe(first);
 
 		const pane = paneOf(byTestId('content'));
 		const before = pane.getBoundingClientRect();
@@ -746,20 +770,75 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().left).toBe(before.left);
 	});
 
-	it('releases its observers and listeners when the dialog closes', async () => {
-		const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+	it('releases its resize observer, its window subscription and its drag when the dialog closes', async () => {
+		// Which observer watched which element, and whether it was disconnected.
+		const observers = new Map<ResizeObserver, { targets: Element[]; disconnected: boolean }>();
+		const NativeResizeObserver = window.ResizeObserver;
+		class RecordingResizeObserver extends NativeResizeObserver {
+			public override observe(target: Element, options?: ResizeObserverOptions): void {
+				const record = observers.get(this) ?? { targets: [], disconnected: false };
+				record.targets.push(target);
+				observers.set(this, record);
+				super.observe(target, options);
+			}
+			public override disconnect(): void {
+				const record = observers.get(this);
+				if (record) record.disconnected = true;
+				super.disconnect();
+			}
+		}
+		vi.stubGlobal('ResizeObserver', RecordingResizeObserver);
+		// The window subscriptions throttled to 10 ms: the directive's own and the one CDK's drag keeps
+		// for its boundary.
+		let windowSubscriptions = 0;
+		let windowReleases = 0;
+		const change = ViewportRuler.prototype.change;
+		vi.spyOn(ViewportRuler.prototype, 'change').mockImplementation(function (this: ViewportRuler, throttle?: number) {
+			if (throttle !== 10) return change.call(this, throttle);
+			windowSubscriptions++;
+			return change.call(this, throttle).pipe(finalize(() => windowReleases++));
+		});
+		const dispose = vi.spyOn(DragRef.prototype, 'dispose');
+
 		const { fixture } = await openDraggable();
-		const handle = byTestId('handle');
-		const removeListener = vi.spyOn(handle, 'removeEventListener');
+		const pane = paneOf(byTestId('content'));
+		const paneObservers = [...observers].filter(([, record]) => record.targets.includes(pane));
+		expect(paneObservers).toHaveLength(1);
+		expect(windowSubscriptions).toBe(2);
+		expect(dispose).not.toHaveBeenCalled();
 
 		fixture.componentInstance.state.set('closed');
 		fixture.detectChanges();
 		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
 
-		expect(disconnect).toHaveBeenCalled();
-		expect(removeListener.mock.calls.map(([type]) => type)).toEqual(
-			expect.arrayContaining(['mousedown', 'touchstart']),
-		);
-		disconnect.mockRestore();
+		expect(paneObservers[0][1].disconnected).toBe(true);
+		expect(windowReleases).toBe(2);
+		expect(dispose).toHaveBeenCalledTimes(1);
+	});
+
+	it('removes the capture listeners of the handle when the dialog closes', async () => {
+		const { fixture } = await openDraggable();
+		const removeListener = vi.spyOn(byTestId('handle'), 'removeEventListener');
+
+		fixture.componentInstance.state.set('closed');
+		fixture.detectChanges();
+		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
+
+		const captured = removeListener.mock.calls
+			.filter(([, , options]) => typeof options === 'object' && options.capture)
+			.map(([type]) => type);
+		expect(captured).toEqual(expect.arrayContaining(['mousedown', 'touchstart']));
+	});
+
+	it('takes a removed handle out of the drag', async () => {
+		const withHandles = vi.spyOn(DragRef.prototype, 'withHandles');
+		const { fixture } = await openDraggable();
+		expect(withHandles.mock.lastCall?.[0]).toEqual([byTestId('handle')]);
+
+		fixture.componentInstance.showHeader.set(false);
+		fixture.detectChanges();
+		await waitFor(() => expect(document.querySelector('[data-testid="handle"]')).toBeNull());
+
+		await waitFor(() => expect(withHandles.mock.lastCall?.[0]).toEqual([]));
 	});
 });

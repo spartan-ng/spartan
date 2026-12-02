@@ -115,6 +115,7 @@ export const routeMeta: RouteMeta = {
 				<a class="${link}" routerLink="/typeset">Typeset</a>
 				to style headings, lists and tables.
 			</p>
+			<spartan-code class="mt-4" [code]="_markdownInstall" />
 			<spartan-code class="mt-4" [code]="_markdownCode()" />
 
 			<spartan-section-sub-heading id="ai-sdk">AI SDK</spartan-section-sub-heading>
@@ -140,7 +141,9 @@ export default class MessagePage {
 
 	private readonly _snippets = inject(PrimitiveSnippetsService).getSnippets('ai-elements-message');
 	protected readonly _defaultCode = computed(() => this._snippets()['default']);
-	protected readonly _markdownCode = computed(() => this._snippets()['markdown']);
+	protected readonly _markdownInstall = 'npm install marked remend';
+	private readonly _markdownSnippets = inject(PrimitiveSnippetsService).getSnippets('ai-elements-markdown');
+	protected readonly _markdownCode = computed(() => this._markdownSnippets()['default']);
 	protected readonly _imports = defaultImports;
 	protected readonly _skeleton = defaultSkeleton;
 	protected readonly _nxInstall = `npx nx g @spartan-ng/cli:ui message

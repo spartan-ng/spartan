@@ -13,7 +13,8 @@ describe('Message page', () => {
 
 	it('renders the demo, sections and install commands', async () => {
 		const page = await renderDocsPage(MessagePage, {
-			'ai-elements-message': { default: 'default code', markdown: 'markdown code' },
+			'ai-elements-message': { default: 'default code' },
+			'ai-elements-markdown': { default: 'markdown code' },
 		});
 
 		expect(page.heading).toBe('Message');
@@ -21,6 +22,7 @@ describe('Message page', () => {
 		for (const component of ['message', 'bubble', 'button', 'tooltip', 'code-block']) {
 			expect(page.text).toContain(`@spartan-ng/cli:ui ${component}`);
 		}
+		expect(page.text).toContain('npm install marked remend');
 		expect(page.text).toContain('markdown code');
 		expect(page.links).toContain('/ai-elements/prompt-input');
 		expect(page.element.querySelector('spartan-message-preview')).not.toBeNull();

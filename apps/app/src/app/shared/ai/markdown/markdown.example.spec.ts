@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { Markdown } from './message--markdown.example';
+import { Markdown } from './markdown.example';
 
 const render = (content: string) => {
 	const fixture = TestBed.createComponent(Markdown);

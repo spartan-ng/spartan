@@ -60,6 +60,21 @@ describe('extractPrimitiveCodeGenerator', () => {
 		expect(pattern['ai-elements-message']['default']).toContain('spartan-ai-message-preview');
 	});
 
+	it('should generate the snippet of a helper that several AI Elements pages share', async () => {
+		tree.write(
+			'apps/app/src/app/shared/ai/markdown/markdown.example.ts',
+			`import { Component } from '@angular/core';
+			@Component({ selector: 'spartan-markdown', template: 'Markdown' })
+			export class Markdown {}`,
+		);
+		tree.write('apps/app/src/app/shared/ai/scripted-chat.ts', 'export const notAFolder = true;');
+
+		await extractPrimitiveCodeGenerator(tree);
+
+		const helper = readJson(tree, 'apps/app/src/public/data/primitives-snippets/ai-elements-markdown.json');
+		expect(helper['ai-elements-markdown']['default']).toContain('spartan-markdown');
+	});
+
 	it('should handle multiple examples for a single primitive', async () => {
 		// Arrange
 		tree.write(

@@ -194,6 +194,8 @@ function processPrimitive(
 const EXAMPLE_SOURCES = [
 	{ directory: 'apps/app/src/app/pages/(components)/components', keyPrefix: '' },
 	{ directory: 'apps/app/src/app/pages/(ai-elements)/ai-elements', keyPrefix: 'ai-elements-' },
+	// Helpers shared by several AI Elements pages, such as the Markdown renderer.
+	{ directory: 'apps/app/src/app/shared/ai', keyPrefix: 'ai-elements-' },
 ];
 
 export async function extractPrimitiveCodeGenerator(tree: Tree): Promise<void> {

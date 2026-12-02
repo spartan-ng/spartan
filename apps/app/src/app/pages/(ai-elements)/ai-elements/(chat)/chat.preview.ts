@@ -8,6 +8,7 @@ import {
 	lucideRotateCw,
 	lucideTerminal,
 } from '@ng-icons/lucide';
+import { Markdown } from '@spartan-ng/app/app/shared/ai/markdown/markdown.example';
 import {
 	type ChatMessage,
 	type ChatMessagePart,
@@ -25,7 +26,6 @@ import { HlmMessageImports } from '@spartan-ng/helm/message';
 import { HlmMessageScrollerImports } from '@spartan-ng/helm/message-scroller';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { HlmTraceImports } from '@spartan-ng/helm/trace';
-import { Markdown } from '../(message)/message--markdown.example';
 
 type RunCommandPart = ToolPart<{ command: string }, { stdout: string }>;
 

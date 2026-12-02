@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCheck, lucideCopy, lucideRefreshCcw, lucideThumbsDown, lucideThumbsUp } from '@ng-icons/lucide';
+import { Markdown } from '@spartan-ng/app/app/shared/ai/markdown/markdown.example';
 import { HlmBubbleImports } from '@spartan-ng/helm/bubble';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmMessageImports } from '@spartan-ng/helm/message';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
-import { Markdown } from './message--markdown.example';
 
 const question = 'How do I add a settings dialog? It should open from the gear icon in the header.';
 

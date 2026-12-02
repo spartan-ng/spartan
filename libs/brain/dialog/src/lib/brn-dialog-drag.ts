@@ -1,4 +1,3 @@
-import { Directionality } from '@angular/cdk/bidi';
 import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
 import { DragDrop, type DragRef } from '@angular/cdk/drag-drop';
 import { ViewportRuler } from '@angular/cdk/scrolling';
@@ -59,7 +58,6 @@ const GLOBAL_WRAPPER_CLASS = 'cdk-global-overlay-wrapper';
 export class BrnDialogDrag {
 	private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
 	private readonly _zone = inject(NgZone);
-	private readonly _dir = inject(Directionality, { optional: true });
 
 	/** Turns moving off without removing the directive. `reset()` still centres the dialog. */
 	public readonly brnDialogDragDisabled = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
@@ -113,7 +111,6 @@ export class BrnDialogDrag {
 			// around the place the dialog is declared.
 			const dragRef = this._zone.runOutsideAngular(() => this._dragDrop.createDrag(pane));
 			this._dragRef = dragRef;
-			dragRef.withDirection(this._dir?.value ?? 'ltr');
 			dragRef.started.subscribe(() => this._zone.run(() => this._moving.set(true)));
 			dragRef.ended.subscribe(() =>
 				this._zone.run(() => {

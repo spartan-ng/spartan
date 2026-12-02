@@ -1,3 +1,6 @@
+// A module, so that its top-level names do not share the global scope with the other specs.
+export {};
+
 type Box = { left: number; top: number; right: number; bottom: number };
 
 const HANDLE = '[data-slot="dialog-header"]';

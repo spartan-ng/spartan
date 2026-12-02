@@ -534,6 +534,33 @@ describe('BrnDialogDrag', () => {
 		expectInsideViewport(pane);
 	});
 
+	it('moves the pane back inside a boundary that shrank during a pointer move as the move ends, and emits that position', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:400px';
+		document.body.appendChild(area);
+		const { fixture } = await openDraggable();
+		const pane = paneOf(byTestId('content'));
+		const centred = pane.getBoundingClientRect();
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeLessThanOrEqual(500.5));
+
+		const start = centre(byTestId('title'));
+		mouse('mousedown', byTestId('title'), start.x, start.y);
+		for (let step = 1; step <= 5; step++) mouse('mousemove', document, start.x + 100 * step, start.y);
+		expect(pane.getBoundingClientRect().right).toBeCloseTo(500, 0);
+		area.style.width = '400px';
+		mouse('mouseup', document, start.x + 500, start.y);
+
+		const after = pane.getBoundingClientRect();
+		expect(after.right).toBeCloseTo(400, 0);
+		expect(fixture.componentInstance.moves.at(-1)).toEqual({
+			x: Math.round(after.left - centred.left),
+			y: Math.round(after.top - centred.top),
+		});
+		area.remove();
+	});
+
 	it('keeps the pane inside the viewport when its content grows', async () => {
 		const { fixture } = await openDraggable();
 		const pane = paneOf(byTestId('content'));

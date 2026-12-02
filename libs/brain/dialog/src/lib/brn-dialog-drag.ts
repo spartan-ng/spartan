@@ -125,6 +125,8 @@ export class BrnDialogDrag {
 			dragRef.ended.subscribe(() =>
 				this._zone.run(() => {
 					this._moving.set(false);
+					// The boundary or the pane may have changed size during the move, when containment waits.
+					this._contain();
 					this.moved.emit(this._position());
 				}),
 			);

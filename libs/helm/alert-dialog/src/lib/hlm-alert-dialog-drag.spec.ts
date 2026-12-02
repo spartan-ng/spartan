@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import type { BrnDialogDragBoundary } from '@spartan-ng/brain/dialog';
 import { render, waitFor } from '@testing-library/angular';
 import { HlmAlertDialog } from './hlm-alert-dialog';
@@ -41,6 +41,7 @@ import { HlmAlertDialogTitle } from './hlm-alert-dialog-title';
 	`,
 })
 class DraggableAlertDialogHost {
+	public readonly dialog = viewChild.required(HlmAlertDialog);
 	public readonly disabled = signal(false);
 	public readonly boundary = signal<BrnDialogDragBoundary>('viewport');
 	public readonly moves: { x: number; y: number }[] = [];
@@ -158,6 +159,24 @@ describe('HlmAlertDialogDrag', () => {
 		const after = pane().getBoundingClientRect();
 		expect(after.left - before.left).toBeCloseTo(20, 0);
 		expect(after.top - before.top).toBeCloseTo(16, 0);
+		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 16 }]);
+	});
+
+	it('starts centred again when the dialog is reopened while it is closing', async () => {
+		const { fixture } = await open();
+		const centred = pane().getBoundingClientRect();
+		drag(handle(), 20, 16);
+		await nextFrame();
+		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(20, 0);
+
+		const dialog = fixture.componentInstance.dialog();
+		dialog.close();
+		dialog.open();
+		fixture.detectChanges();
+		await nextFrame();
+
+		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
 		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 16 }]);
 	});
 

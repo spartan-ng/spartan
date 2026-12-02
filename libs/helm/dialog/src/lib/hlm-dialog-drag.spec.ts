@@ -43,6 +43,7 @@ import { HlmDialogService } from './hlm-dialog.service';
 	`,
 })
 class DraggableDialogHost {
+	public readonly dialog = viewChild.required(HlmDialog);
 	public readonly disabled = signal(false);
 	public readonly moves: { x: number; y: number }[] = [];
 }
@@ -257,6 +258,25 @@ describe('HlmDialogDrag', () => {
 		expect(after.left - before.left).toBeCloseTo(20, 0);
 		expect(after.top - before.top).toBeCloseTo(15, 0);
 		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 15 }]);
+	});
+
+	it('starts centred again when the dialog is reopened while it is closing', async () => {
+		const { fixture } = await render(DraggableDialogHost);
+		await settle();
+		const centred = pane().getBoundingClientRect();
+		drag(handle(), 20, 16);
+		await nextFrame();
+		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(20, 0);
+
+		const dialog = fixture.componentInstance.dialog();
+		dialog.close();
+		dialog.open();
+		fixture.detectChanges();
+		await nextFrame();
+
+		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
+		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 16 }]);
 	});
 
 	it('keeps the header slot and gives the handle the move cursor', async () => {

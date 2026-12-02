@@ -94,7 +94,8 @@ export class BrnDialogDrag {
 	private readonly _dragDrop = inject(DragDrop);
 
 	constructor() {
-		registerBrnDialogDragControl(this, inject(BrnDialogRef, { optional: true }), {
+		const dialogRef = inject(BrnDialogRef, { optional: true });
+		registerBrnDialogDragControl(this, dialogRef, {
 			disabled: () => this._disabled(),
 			step: () => this.keyboardStep(),
 			moveBy: (dx, dy) => this._moveBy(dx, dy),
@@ -159,6 +160,16 @@ export class BrnDialogDrag {
 			this.boundary();
 			untracked(() => this._sync());
 		});
+
+		// A dialog opened again during its exit keeps this content and this directive: start it centred
+		// as any opening, without emitting, like reset(). The state changes synchronously on close() and
+		// reopen(), so a reopening in the same task is not missed.
+		let closing = false;
+		const stateChanges = dialogRef?.stateChanged$.subscribe((state) => {
+			if (state === 'open' && closing) this.reset();
+			closing = state === 'closed';
+		});
+		destroyRef.onDestroy(() => stateChanges?.unsubscribe());
 	}
 
 	/** Puts the dialog back in the centre, also while moving is turned off. */

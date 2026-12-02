@@ -2,7 +2,15 @@ import { Dir } from '@angular/cdk/bidi';
 import { CdkDrag, type CdkDragDrop, CdkDropList, DragRef } from '@angular/cdk/drag-drop';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ViewportRuler } from '@angular/cdk/scrolling';
-import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, ViewContainerRef } from '@angular/core';
+import {
+	ChangeDetectionStrategy,
+	Component,
+	ElementRef,
+	inject,
+	signal,
+	viewChild,
+	ViewContainerRef,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
 import { userEvent } from '@vitest/browser/context';
@@ -49,6 +57,7 @@ const CONTENT_STYLE = 'display:block;width:300px;height:200px;background:white';
 	`,
 })
 class DraggableDialog {
+	public readonly dialog = viewChild.required(BrnDialog);
 	public dragDirective?: BrnDialogDrag;
 	public readonly state = signal<'open' | 'closed'>('open');
 	public readonly disabled = signal(false);
@@ -786,6 +795,28 @@ describe('BrnDialogDrag', () => {
 		const reopened = paneOf(byTestId('content')).getBoundingClientRect();
 		expect(reopened.left).toBeCloseTo(centred.left, 0);
 		expect(reopened.top).toBeCloseTo(centred.top, 0);
+	});
+
+	it('starts centred again when the dialog is reopened while it is closing, without emitting moved', async () => {
+		const { fixture } = await openDraggable();
+		const content = byTestId('content');
+		const pane = paneOf(content);
+		const centred = pane.getBoundingClientRect();
+		drag(byTestId('title'), 40, 30);
+		await nextFrame();
+		expect(pane.getBoundingClientRect().left - centred.left).toBeCloseTo(40, 0);
+
+		const dialog = fixture.componentInstance.dialog();
+		dialog.close();
+		dialog.open();
+		fixture.detectChanges();
+		await nextFrame();
+
+		// The same content, reopened during its exit, not a new opening.
+		expect(byTestId('content')).toBe(content);
+		expect(pane.getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		expect(pane.getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
+		expect(fixture.componentInstance.moves).toEqual([{ x: 40, y: 30 }]);
 	});
 
 	it('keeps the focus trap after a move: Tab wraps inside the dialog, and Escape still closes it', async () => {

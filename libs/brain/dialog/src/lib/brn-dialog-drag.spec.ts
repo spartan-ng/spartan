@@ -740,9 +740,9 @@ describe('BrnDialogDrag', () => {
 		drag(byTestId('attached-handle'), 40, 30);
 		await nextFrame();
 		expect(pane.getBoundingClientRect().left).toBeCloseTo(placed.left, 0);
-		byTestId('attached-move').dispatchEvent(
-			new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
-		);
+		const key = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true });
+		byTestId('attached-move').dispatchEvent(key);
+		expect(key.defaultPrevented).toBe(false);
 		window.dispatchEvent(new Event('resize'));
 		await new Promise((resolve) => setTimeout(resolve, 100));
 

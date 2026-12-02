@@ -37,7 +37,8 @@ export class BrnDialogMoveButton {
 
 	protected _onKeydown(event: KeyboardEvent): void {
 		const control = this._control;
-		if (!control || event.altKey || event.ctrlKey || event.metaKey) return;
+		// A button that moves nothing leaves every key to the page.
+		if (!control || control.disabled() || event.altKey || event.ctrlKey || event.metaKey) return;
 
 		if (event.key === 'Home') {
 			event.preventDefault();

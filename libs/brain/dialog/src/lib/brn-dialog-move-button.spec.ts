@@ -157,17 +157,23 @@ describe('BrnDialogMoveButton', () => {
 		expect(pane().getBoundingClientRect().top).toBeCloseTo(0, 0);
 	});
 
-	it('does not move while moving is turned off', async () => {
+	it('does not move while moving is turned off, and leaves the keys to the page', async () => {
 		const { fixture } = await open();
 		fixture.componentInstance.disabled.set(true);
 		fixture.detectChanges();
 		const centred = pane().getBoundingClientRect();
 
-		press('ArrowRight');
+		expect(press('ArrowRight').defaultPrevented).toBe(false);
+		expect(press('Home').defaultPrevented).toBe(false);
 
 		expect(pane().getBoundingClientRect().left).toBe(centred.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
 		expect(byTestId('move').getAttribute('aria-disabled')).toBe('true');
+
+		fixture.componentInstance.disabled.set(false);
+		fixture.detectChanges();
+		expect(press('ArrowRight').defaultPrevented).toBe(true);
+		expect(press('Home').defaultPrevented).toBe(true);
 	});
 
 	it('marks the button and the handle disabled in a dialog without brnDialogDrag', async () => {

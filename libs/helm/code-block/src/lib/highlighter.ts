@@ -67,7 +67,9 @@ function renderToken(token: { content: string; htmlStyle?: Record<string, string
 				.join(';')
 		: undefined;
 
-	return style ? `<span style="${style}">${content}</span>` : content;
+	return style
+		? `<span class="text-(--shiki-light) dark:text-(--shiki-dark)" style="${style}">${content}</span>`
+		: content;
 }
 
 /** One highlighted line of code, as HTML. */

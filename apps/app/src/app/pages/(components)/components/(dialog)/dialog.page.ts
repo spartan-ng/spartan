@@ -151,7 +151,9 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">hlmDialogDragDisabled</code>
 				to turn moving off, and the
 				<code class="${hlmCode}">moved</code>
-				output to read the offset from the centre.
+				output to read the offset from the centre. A dialog attached to an element with
+				<code class="${hlmCode}">attachTo</code>
+				stays where the overlay puts it: moving is off for it.
 			</p>
 			<p class="${hlmP} mb-6">
 				For the keyboard, add

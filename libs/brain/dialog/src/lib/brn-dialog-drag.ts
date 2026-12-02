@@ -5,6 +5,7 @@ import { ViewportRuler } from '@angular/cdk/scrolling';
 import {
 	afterNextRender,
 	booleanAttribute,
+	computed,
 	DestroyRef,
 	Directive,
 	effect,
@@ -32,12 +33,18 @@ export interface BrnDialogDragPosition {
 const PANE_SELECTOR = '.cdk-overlay-pane';
 /** The full-window element every overlay pane lives in. */
 const VIEWPORT_SELECTOR = '.cdk-overlay-container';
+/** The wrapper of a pane placed by the overlay's global position strategy (the default, centred one). */
+const GLOBAL_WRAPPER_CLASS = 'cdk-global-overlay-wrapper';
 
 /**
  * Makes the dialog movable by the pointer. Put it on the dialog content; the dialog moves by the
  * elements marked with `brnDialogDragHandle`. The moved element is the dialog's overlay pane, so
  * the content's open and close animations, the focus trap, Escape and scroll blocking are unchanged.
  * Every opening starts centred: the position is not kept between openings.
+ *
+ * Only a dialog the overlay places globally (the default, centred dialog) moves. A dialog attached to
+ * an element with `attachTo` stays where the overlay puts it: moving is off for it, because the
+ * overlay places it again on every resize and scroll.
  */
 @Directive({
 	selector: '[brnDialogDrag]',
@@ -67,6 +74,9 @@ export class BrnDialogDrag {
 	public readonly moved = output<BrnDialogDragPosition>();
 
 	protected readonly _moving = signal(false);
+	/** The pane is placed next to an element (`attachTo`), not by the global position strategy. */
+	private readonly _attached = signal(false);
+	private readonly _disabled = computed(() => this.brnDialogDragDisabled() || this._attached());
 	private readonly _handles = signal<readonly HTMLElement[]>([]);
 	/** Created on the pane after the first render, through CDK's public `DragDrop` service. */
 	private _dragRef: DragRef | null = null;
@@ -74,7 +84,7 @@ export class BrnDialogDrag {
 
 	constructor() {
 		registerBrnDialogDragControl(this, {
-			disabled: () => this.brnDialogDragDisabled(),
+			disabled: () => this._disabled(),
 			step: () => this.keyboardStep(),
 			moveBy: (dx, dy) => this._moveBy(dx, dy),
 			recentre: () => this._recentre(),
@@ -89,6 +99,12 @@ export class BrnDialogDrag {
 		afterNextRender(() => {
 			const pane = this._pane();
 			if (!pane) return;
+			// The connected position strategy writes the pane's transform on every resize and scroll,
+			// which would throw a moved dialog back: an attached dialog gets no drag.
+			if (!pane.parentElement?.classList.contains(GLOBAL_WRAPPER_CLASS)) {
+				this._attached.set(true);
+				return;
+			}
 
 			// A drag of its own on the pane, not CdkDrag: CdkDrag would join a drop list or a draggable
 			// around the place the dialog is declared.
@@ -158,7 +174,7 @@ export class BrnDialogDrag {
 	}
 
 	private _moveBy(dx: number, dy: number): void {
-		if (this.brnDialogDragDisabled() || !this._dragRef) return;
+		if (this._disabled() || !this._dragRef) return;
 		const { x, y } = this._position();
 		this._dragRef.setFreeDragPosition({ x: x + dx, y: y + dy });
 		this._contain();
@@ -166,7 +182,7 @@ export class BrnDialogDrag {
 	}
 
 	private _recentre(): void {
-		if (this.brnDialogDragDisabled()) return;
+		if (this._disabled()) return;
 		this.reset();
 		this.moved.emit(this._position());
 	}

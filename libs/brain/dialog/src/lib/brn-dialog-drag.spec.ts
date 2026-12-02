@@ -1,5 +1,6 @@
 import { Dir } from '@angular/cdk/bidi';
 import { CdkDrag, type CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
@@ -90,6 +91,28 @@ class DraggableDialogComponent {}
 	`,
 })
 class NestedDialogs {}
+
+@Component({
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<button #anchor style="position:fixed;left:100px;top:100px">Anchor</button>
+		<div brnDialog state="open" [attachTo]="anchor" [attachPositions]="positions">
+			<ng-template brnDialogContent>
+				<section brnDialogDrag (moved)="moves.push($event)" data-testid="attached" style="${CONTENT_STYLE}">
+					<header brnDialogDragHandle data-testid="attached-handle">Title</header>
+					<button brnDialogMoveButton data-testid="attached-move">Move</button>
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class AttachedDialog {
+	public readonly positions: ConnectedPosition[] = [
+		{ originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
+	];
+	public readonly moves: BrnDialogDragPosition[] = [];
+}
 
 @Component({
 	imports: [Dir, BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle],
@@ -529,6 +552,29 @@ describe('BrnDialogDrag', () => {
 
 		expect(pane.getBoundingClientRect().left).toBe(before.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
+	});
+
+	it('leaves a dialog attached to an element where the overlay puts it, also after a resize', async () => {
+		const { fixture } = await render(AttachedDialog);
+		await waitFor(() => expect(byTestId('attached-handle')).toBeTruthy());
+		const pane = paneOf(byTestId('attached'));
+		await settled(pane);
+		const placed = pane.getBoundingClientRect();
+		expect(placed.left).toBeCloseTo(100, 0);
+
+		drag(byTestId('attached-handle'), 40, 30);
+		await nextFrame();
+		expect(pane.getBoundingClientRect().left).toBeCloseTo(placed.left, 0);
+		byTestId('attached-move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+		);
+		window.dispatchEvent(new Event('resize'));
+		await new Promise((resolve) => setTimeout(resolve, 100));
+
+		expect(pane.getBoundingClientRect().left).toBeCloseTo(placed.left, 0);
+		expect(pane.getBoundingClientRect().top).toBeCloseTo(placed.top, 0);
+		expect(fixture.componentInstance.moves).toEqual([]);
+		expect(byTestId('attached-move').getAttribute('aria-disabled')).toBe('true');
 	});
 
 	it('starts centred on every opening', async () => {

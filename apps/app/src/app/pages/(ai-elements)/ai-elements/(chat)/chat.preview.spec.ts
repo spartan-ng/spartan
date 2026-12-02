@@ -48,7 +48,52 @@ describe('ChatPreview', () => {
 			await demo.advance(15000);
 		};
 
-		return { ...demo, textarea, send, reset, bubbles, replies, busy, type, pressEnter, sendAndFinish };
+		const fileInput = demo.element.querySelector<HTMLInputElement>('input[type="file"]')!;
+		const attach = (...names: string[]) => {
+			Object.defineProperty(fileInput, 'files', {
+				configurable: true,
+				value: names.map((name) => new File(['x'], name)),
+			});
+			fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+			demo.fixture.detectChanges();
+		};
+		const chips = () =>
+			Array.from(demo.element.querySelectorAll('[data-slot="attachment-title"]')).map((title) =>
+				title.textContent?.trim(),
+			);
+		const menuItems = () =>
+			Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"],[role="menuitemcheckbox"]'));
+		const openMenu = async () => {
+			demo.click('Attach');
+			await demo.fixture.whenStable();
+		};
+		const choose = async (label: string) => {
+			await openMenu();
+			menuItems()
+				.find((item) => item.textContent?.trim() === label)!
+				.click();
+			demo.fixture.detectChanges();
+			await demo.fixture.whenStable();
+		};
+
+		return {
+			...demo,
+			textarea,
+			fileInput,
+			attach,
+			chips,
+			menuItems,
+			openMenu,
+			choose,
+			send,
+			reset,
+			bubbles,
+			replies,
+			busy,
+			type,
+			pressEnter,
+			sendAndFinish,
+		};
 	};
 
 	it('starts with an empty state and the first message ready in the field', () => {
@@ -131,6 +176,100 @@ describe('ChatPreview', () => {
 		expect(demo.bubbles()).toEqual(['Something else']);
 		expect(demo.replies()[0].textContent).toContain('This demo only knows the scripted turns.');
 		expect(demo.textarea.value).toBe(FIRST);
+	});
+
+	describe('attach', () => {
+		it('has an Attach button that opens a menu with files and tools, without sending', async () => {
+			const demo = setup();
+
+			await demo.openMenu();
+
+			expect(demo.menuItems().map((item) => item.textContent?.trim())).toEqual([
+				'Add files',
+				'Web search',
+				'Deep research',
+				'Run commands',
+			]);
+			expect(demo.bubbles()).toEqual([]);
+		});
+
+		it('opens the file picker from Add files and closes the menu', async () => {
+			const demo = setup();
+			let opened = 0;
+			demo.fileInput.click = () => void opened++;
+
+			await demo.choose('Add files');
+
+			expect(opened).toBe(1);
+			expect(demo.menuItems()).toEqual([]);
+			expect(demo.bubbles()).toEqual([]);
+		});
+
+		it('adds files across selections, keeps the text, and removes one without sending', () => {
+			const demo = setup();
+			demo.type('Rename the service');
+
+			demo.attach('app.ts');
+			demo.attach('notes.md');
+			expect(demo.chips()).toEqual(['app.ts', 'notes.md']);
+
+			demo.click('Remove app.ts');
+
+			expect(demo.chips()).toEqual(['notes.md']);
+			expect(demo.textarea.value).toBe('Rename the service');
+			expect(demo.bubbles()).toEqual([]);
+		});
+
+		it('clears the files, but keeps a chosen tool, when the message is sent', async () => {
+			const demo = setup();
+			await demo.choose('Web search');
+			demo.attach('app.ts');
+
+			await demo.sendAndFinish();
+
+			expect(demo.chips()).toEqual(['Web search']);
+		});
+
+		it('turns a tool on from the menu and off from its chip', async () => {
+			const demo = setup();
+
+			await demo.choose('Deep research');
+			expect(demo.chips()).toEqual(['Deep research']);
+
+			await demo.openMenu();
+			const items = demo.menuItems();
+			const item = (label: string) => items.find((candidate) => candidate.textContent?.trim() === label)!;
+			expect(item('Deep research').getAttribute('aria-checked')).toBe('true');
+			expect(item('Run commands').getAttribute('aria-checked')).toBe('false');
+			item('Run commands').click();
+			demo.fixture.detectChanges();
+			await demo.fixture.whenStable();
+			expect(demo.chips()).toEqual(['Deep research', 'Run commands']);
+
+			demo.click('Turn off Deep research');
+
+			expect(demo.chips()).toEqual(['Run commands']);
+		});
+
+		it('turns a tool off when it is chosen again', async () => {
+			const demo = setup();
+
+			await demo.choose('Web search');
+			await demo.choose('Web search');
+
+			expect(demo.chips()).toEqual([]);
+		});
+
+		it('clears files and tools on reset', async () => {
+			const demo = setup();
+			await demo.choose('Web search');
+			demo.attach('app.ts');
+
+			demo.reset().click();
+			demo.fixture.detectChanges();
+
+			expect(demo.chips()).toEqual([]);
+		});
 	});
 
 	it('does not send an empty field', () => {

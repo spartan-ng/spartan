@@ -1,12 +1,18 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
 	lucideArrowUp,
 	lucideCircleCheck,
+	lucideFileText,
+	lucideGlobe,
 	lucideLoaderCircle,
 	lucideMessageCircleDashed,
+	lucidePaperclip,
+	lucidePlus,
 	lucideRotateCw,
+	lucideTelescope,
 	lucideTerminal,
+	lucideX,
 } from '@ng-icons/lucide';
 import { Markdown } from '@spartan-ng/app/app/shared/ai/markdown/markdown.example';
 import {
@@ -17,9 +23,11 @@ import {
 	injectScriptedChat,
 	type ToolPart,
 } from '@spartan-ng/app/app/shared/ai/scripted-chat';
+import { HlmAttachmentImports } from '@spartan-ng/helm/attachment';
 import { HlmBubbleImports } from '@spartan-ng/helm/bubble';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmMessageImports } from '@spartan-ng/helm/message';
@@ -92,6 +100,14 @@ New visitors now get the theme from their OS. The toggle also has a **System** o
 `);
 	});
 
+type AttachedFile = { id: string; name: string };
+
+const tools = [
+	{ id: 'web-search', name: 'Web search', icon: 'lucideGlobe' },
+	{ id: 'deep-research', name: 'Deep research', icon: 'lucideTelescope' },
+	{ id: 'run-commands', name: 'Run commands', icon: 'lucideTerminal' },
+];
+
 const initialMessages = chat.get(0);
 const fallback = 'This demo only knows the scripted turns. Press reset to start over.';
 
@@ -100,7 +116,9 @@ const fallback = 'This demo only knows the scripted turns. Press reset to start 
 	imports: [
 		HlmMessageScrollerImports,
 		HlmMessageImports,
+		HlmAttachmentImports,
 		HlmBubbleImports,
+		HlmDropdownMenuImports,
 		HlmButtonImports,
 		HlmCodeBlockImports,
 		HlmEmptyImports,
@@ -114,10 +132,16 @@ const fallback = 'This demo only knows the scripted turns. Press reset to start 
 		provideIcons({
 			lucideArrowUp,
 			lucideCircleCheck,
+			lucideFileText,
+			lucideGlobe,
 			lucideLoaderCircle,
 			lucideMessageCircleDashed,
+			lucidePaperclip,
+			lucidePlus,
 			lucideRotateCw,
+			lucideTelescope,
 			lucideTerminal,
+			lucideX,
 		}),
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -264,7 +288,54 @@ const fallback = 'This demo only knows the scripted turns. Press reset to start 
 				</div>
 
 				<form #form class="px-4" (submit)="_submit($event)">
+					<input
+						#fileInput
+						type="file"
+						multiple
+						class="sr-only"
+						tabindex="-1"
+						aria-hidden="true"
+						(change)="_attach($event)"
+					/>
 					<hlm-input-group>
+						@if (_files().length > 0 || _enabled().length > 0) {
+							<hlm-input-group-addon align="block-start" class="flex-wrap">
+								@for (file of _files(); track file.id) {
+									<div hlmAttachment size="sm">
+										<div hlmAttachmentMedia>
+											<ng-icon name="lucideFileText" />
+										</div>
+										<div hlmAttachmentContent>
+											<span hlmAttachmentTitle>{{ file.name }}</span>
+										</div>
+										<div hlmAttachmentActions>
+											<button hlmAttachmentAction [attr.aria-label]="'Remove ' + file.name" (click)="_remove(file.id)">
+												<ng-icon name="lucideX" />
+											</button>
+										</div>
+									</div>
+								}
+								@for (tool of _enabled(); track tool.id) {
+									<div hlmAttachment size="sm">
+										<div hlmAttachmentMedia>
+											<ng-icon [name]="tool.icon" />
+										</div>
+										<div hlmAttachmentContent>
+											<span hlmAttachmentTitle>{{ tool.name }}</span>
+										</div>
+										<div hlmAttachmentActions>
+											<button
+												hlmAttachmentAction
+												[attr.aria-label]="'Turn off ' + tool.name"
+												(click)="_toggleTool(tool.id)"
+											>
+												<ng-icon name="lucideX" />
+											</button>
+										</div>
+									</div>
+								}
+							</hlm-input-group-addon>
+						}
 						<textarea
 							hlmInputGroupTextarea
 							class="p-3"
@@ -275,6 +346,19 @@ const fallback = 'This demo only knows the scripted turns. Press reset to start 
 							(keydown.enter)="_onEnter($event, form)"
 						></textarea>
 						<hlm-input-group-addon align="block-end">
+							<button
+								hlmInputGroupButton
+								type="button"
+								size="icon-sm"
+								variant="outline"
+								class="rounded-full"
+								aria-label="Attach"
+								align="start"
+								side="top"
+								[hlmDropdownMenuTrigger]="attachMenu"
+							>
+								<ng-icon name="lucidePlus" />
+							</button>
 							<button
 								hlmInputGroupButton
 								type="submit"
@@ -288,6 +372,28 @@ const fallback = 'This demo only knows the scripted turns. Press reset to start 
 							</button>
 						</hlm-input-group-addon>
 					</hlm-input-group>
+
+					<ng-template #attachMenu>
+						<hlm-dropdown-menu class="w-48">
+							<button hlmDropdownMenuItem (triggered)="fileInput.click()">
+								<ng-icon name="lucidePaperclip" />
+								Add files
+							</button>
+							<hlm-dropdown-menu-separator />
+							@for (tool of _tools; track tool.id) {
+								<button
+									hlmDropdownMenuCheckbox
+									[keepOpen]="false"
+									[checked]="_isOn(tool.id)"
+									(triggered)="_toggleTool(tool.id)"
+								>
+									<ng-icon [name]="tool.icon" />
+									{{ tool.name }}
+									<hlm-dropdown-menu-checkbox-indicator />
+								</button>
+							}
+						</hlm-dropdown-menu>
+					</ng-template>
 				</form>
 			</div>
 		</div>
@@ -300,6 +406,11 @@ export class ChatPreview {
 	private readonly _draft = signal<string | null>(null);
 	private _typed = 0;
 
+	protected readonly _tools = tools;
+	protected readonly _files = signal<AttachedFile[]>([]);
+	private readonly _on = signal<string[]>([]);
+	protected readonly _enabled = computed(() => tools.filter((tool) => this._on().includes(tool.id)));
+
 	/** Open state per step. Once the person opens or closes a step, their choice wins. */
 	protected readonly _open = signal<Record<string, boolean | undefined>>({});
 
@@ -309,6 +420,27 @@ export class ChatPreview {
 
 	protected _canSend(): boolean {
 		return !this._chat.busy() && this._field().trim().length > 0;
+	}
+
+	protected _isOn(id: string): boolean {
+		return this._on().includes(id);
+	}
+
+	protected _toggleTool(id: string): void {
+		this._on.update((on) => (on.includes(id) ? on.filter((current) => current !== id) : [...on, id]));
+	}
+
+	protected _attach(event: Event): void {
+		const input = event.target as HTMLInputElement;
+		if (!input.files) return;
+
+		const selected = Array.from(input.files, (file) => ({ id: crypto.randomUUID(), name: file.name }));
+		this._files.update((files) => [...files, ...selected]);
+		input.value = '';
+	}
+
+	protected _remove(id: string): void {
+		this._files.update((files) => files.filter((file) => file.id !== id));
 	}
 
 	protected _text(message: ChatMessage): string {
@@ -356,6 +488,7 @@ export class ChatPreview {
 		}
 
 		this._draft.set(null);
+		this._files.set([]);
 	}
 
 	protected _reset(): void {
@@ -363,6 +496,8 @@ export class ChatPreview {
 
 		this._open.set({});
 		this._draft.set(null);
+		this._files.set([]);
+		this._on.set([]);
 		this._chat.setMessages(initialMessages);
 	}
 

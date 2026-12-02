@@ -1,3 +1,4 @@
+import type { NumberInput } from '@angular/cdk/coercion';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { render, waitFor } from '@testing-library/angular';
 import { BrnDialog } from './brn-dialog';
@@ -29,7 +30,7 @@ import { BrnDialogMoveButton } from './brn-dialog-move-button';
 	`,
 })
 class DialogWithMoveButton {
-	public readonly step = signal(10);
+	public readonly step = signal<NumberInput>(10);
 	public readonly disabled = signal(false);
 	public readonly moves: BrnDialogDragPosition[] = [];
 }
@@ -119,6 +120,20 @@ describe('BrnDialogMoveButton', () => {
 		press('ArrowRight');
 
 		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(3, 0);
+	});
+
+	it('falls back to 10 pixels when keyboardStep is unset or not a number', async () => {
+		const { fixture } = await open();
+		for (const step of [undefined, null, 'abc']) {
+			fixture.componentInstance.step.set(step);
+			fixture.detectChanges();
+			const before = pane().getBoundingClientRect();
+
+			press('ArrowRight');
+
+			expect(pane().getBoundingClientRect().left - before.left).toBeCloseTo(10, 0);
+		}
+		expect(fixture.componentInstance.moves.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))).toBe(true);
 	});
 
 	it('centres the dialog with Home', async () => {

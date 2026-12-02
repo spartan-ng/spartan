@@ -38,6 +38,8 @@ export interface BrnDialogDragPosition {
 const PANE_SELECTOR = '.cdk-overlay-pane';
 /** The full-window element every overlay pane lives in. */
 const VIEWPORT_SELECTOR = '.cdk-overlay-container';
+/** Pixels per arrow key when `keyboardStep` is not set or is not a number. */
+const DEFAULT_KEYBOARD_STEP = 10;
 /** The wrapper of a pane placed by the overlay's global position strategy (the default, centred one). */
 const GLOBAL_WRAPPER_CLASS = 'cdk-global-overlay-wrapper';
 
@@ -72,7 +74,9 @@ export class BrnDialogDrag {
 	public readonly boundary = input<BrnDialogDragBoundary>('viewport');
 
 	/** Pixels per arrow key on the move button; Shift moves five times as far. */
-	public readonly keyboardStep = input<number, NumberInput>(10, { transform: numberAttribute });
+	public readonly keyboardStep = input<number, NumberInput>(DEFAULT_KEYBOARD_STEP, {
+		transform: (value) => numberAttribute(value, DEFAULT_KEYBOARD_STEP),
+	});
 
 	/**
 	 * Emits the offset from the centred position when a pointer move ends, after each key on the move

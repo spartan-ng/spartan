@@ -97,6 +97,7 @@ export const forms: Link[] = [
 
 export const aiElements: (Link & { description: string })[] = [
 	{ label: 'Confirmation', url: '/confirmation', new: true, description: 'Approve or deny a tool before it runs.' },
+	{ label: 'Message', url: '/message', new: true, description: 'One turn: the question and the reply.' },
 	{
 		label: 'Prompt Input',
 		url: '/prompt-input',

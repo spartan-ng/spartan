@@ -86,7 +86,7 @@ export const routeMeta: RouteMeta = {
 			<spartan-code class="mt-4" [code]="_aiSdkCode" />
 
 			<spartan-page-bottom-nav>
-				<spartan-page-bottom-nav-link href="/ai-elements/prompt-input" label="Prompt Input" />
+				<spartan-page-bottom-nav-link href="/ai-elements/message" label="Message" />
 				<spartan-page-bottom-nav-link direction="previous" href="/ai-elements" label="AI Elements" />
 			</spartan-page-bottom-nav>
 		</section>

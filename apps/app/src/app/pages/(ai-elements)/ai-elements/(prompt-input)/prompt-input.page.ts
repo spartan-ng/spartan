@@ -115,7 +115,7 @@ export const routeMeta: RouteMeta = {
 
 			<spartan-page-bottom-nav>
 				<spartan-page-bottom-nav-link href="/ai-elements/reasoning" label="Reasoning" />
-				<spartan-page-bottom-nav-link direction="previous" href="/ai-elements/confirmation" label="Confirmation" />
+				<spartan-page-bottom-nav-link direction="previous" href="/ai-elements/message" label="Message" />
 			</spartan-page-bottom-nav>
 		</section>
 		<spartan-page-nav />

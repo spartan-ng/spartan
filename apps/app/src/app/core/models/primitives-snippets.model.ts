@@ -1,6 +1,7 @@
 export type PrimitiveSnippet =
 	| 'accordion'
 	| 'ai-elements-confirmation'
+	| 'ai-elements-message'
 	| 'ai-elements-prompt-input'
 	| 'ai-elements-reasoning'
 	| 'ai-elements-tool'

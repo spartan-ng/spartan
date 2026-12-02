@@ -519,7 +519,9 @@ describe('BrnDialogDrag', () => {
 		area.remove();
 	});
 
-	it('moves the pane back inside its boundary when the window changes size, without any pointer move', async () => {
+	// CDK's drag re-contains a pane it has moved on a window resize by itself; the directive's own window
+	// subscription is what the test of a dialog larger than its boundary covers.
+	it('keeps a pane moved only with the keys inside a narrower boundary after a window resize', async () => {
 		const area = document.createElement('div');
 		area.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:400px';
 		document.body.appendChild(area);

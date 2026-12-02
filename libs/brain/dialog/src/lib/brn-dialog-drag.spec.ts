@@ -600,6 +600,18 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
 	});
 
+	it('does nothing on reset() after the dialog closed', async () => {
+		const { fixture } = await openDraggable();
+		byTestId('capture').click();
+		const dragDirective = fixture.componentInstance.dragDirective!;
+
+		fixture.componentInstance.state.set('closed');
+		fixture.detectChanges();
+		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
+
+		expect(() => dragDirective.reset()).not.toThrow();
+	});
+
 	it('does not move by a press anywhere in a dialog that has no handle', async () => {
 		const { fixture } = await openDraggable();
 		fixture.componentInstance.showHeader.set(false);

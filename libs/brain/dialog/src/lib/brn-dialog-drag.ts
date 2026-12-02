@@ -120,6 +120,8 @@ export class BrnDialogDrag {
 					resizeObserver?.disconnect();
 					viewportChange.unsubscribe();
 					clearTimeout(pending);
+					// A disposed drag has no element left: `reset()` after closing must not reach it.
+					this._dragRef = null;
 					dragRef.dispose();
 				});
 			});

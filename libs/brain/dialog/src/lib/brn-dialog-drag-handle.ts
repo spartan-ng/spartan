@@ -25,8 +25,8 @@ const INTERACTIVE_SELECTOR = [
  * Marks the element a draggable dialog moves by, normally its header. A press moved past the drag
  * threshold moves the dialog, a click stays a click, a double click centres the dialog again.
  * Controls inside the handle keep their own pointer handling. While the dialog cannot move (moving
- * turned off, or the dialog attached to an element) the handle carries `data-disabled` and leaves
- * presses alone.
+ * turned off, no `brnDialogDrag` around it, or a dialog the overlay does not place globally) the
+ * handle carries `data-disabled` and leaves presses alone.
  */
 @Directive({
 	selector: '[brnDialogDragHandle]',

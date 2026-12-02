@@ -46,9 +46,11 @@ const GLOBAL_WRAPPER_CLASS = 'cdk-global-overlay-wrapper';
  * the content's open and close animations, the focus trap, Escape and scroll blocking are unchanged.
  * Every opening starts centred: the position is not kept between openings.
  *
- * Only a dialog the overlay places globally (the default, centred dialog) moves. A dialog attached to
- * an element with `attachTo` stays where the overlay puts it: moving is off for it, because the
- * overlay places it again on every resize and scroll.
+ * Only a dialog the overlay places with its global position strategy moves: the default, centred
+ * dialog, also with `attachTo` when `attachPositions` is empty. A dialog placed by a connected
+ * strategy (`attachTo` with `attachPositions`, or a `positionStrategy` that is not global) stays where
+ * the overlay puts it: moving is off for it, because the overlay places it again on every resize and
+ * scroll.
  */
 @Directive({
 	selector: '[brnDialogDrag]',
@@ -77,9 +79,9 @@ export class BrnDialogDrag {
 	public readonly moved = output<BrnDialogDragPosition>();
 
 	protected readonly _moving = signal(false);
-	/** The pane is placed next to an element (`attachTo`), not by the global position strategy. */
-	private readonly _attached = signal(false);
-	private readonly _disabled = computed(() => this.brnDialogDragDisabled() || this._attached());
+	/** The pane is not placed by the overlay's global position strategy. */
+	private readonly _notGlobal = signal(false);
+	private readonly _disabled = computed(() => this.brnDialogDragDisabled() || this._notGlobal());
 	private readonly _handles = signal<readonly HTMLElement[]>([]);
 	/** Created on the pane after the first render, through CDK's public `DragDrop` service. */
 	private _dragRef: DragRef | null = null;
@@ -102,10 +104,10 @@ export class BrnDialogDrag {
 		afterNextRender(() => {
 			const pane = this._pane();
 			if (!pane) return;
-			// The connected position strategy writes the pane's transform on every resize and scroll,
-			// which would throw a moved dialog back: an attached dialog gets no drag.
+			// A connected position strategy writes the pane's transform on every resize and scroll,
+			// which would throw a moved dialog back: a pane not placed globally gets no drag.
 			if (!pane.parentElement?.classList.contains(GLOBAL_WRAPPER_CLASS)) {
-				this._attached.set(true);
+				this._notGlobal.set(true);
 				return;
 			}
 

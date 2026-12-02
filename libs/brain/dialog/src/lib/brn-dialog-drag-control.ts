@@ -3,7 +3,10 @@
  * button). Internal: not exported from the package entry point.
  */
 export interface BrnDialogDragControl {
-	/** Whether moving is turned off by the `brnDialogDragDisabled` input. */
+	/**
+	 * Whether the dialog cannot move: the `brnDialogDragDisabled` input is set, or the overlay does not
+	 * place the dialog with its global position strategy.
+	 */
 	disabled(): boolean;
 	/** Pixels per arrow key. */
 	step(): number;

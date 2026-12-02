@@ -151,9 +151,18 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">hlmDialogDragDisabled</code>
 				to turn moving off, and the
 				<code class="${hlmCode}">moved</code>
-				output to read the offset from the centre. A dialog attached to an element with
+				output to read the offset from the centre. Only a dialog that the overlay places with its global position
+				strategy moves: the default, centred dialog, also with
 				<code class="${hlmCode}">attachTo</code>
-				stays where the overlay puts it: moving is off for it.
+				when
+				<code class="${hlmCode}">attachPositions</code>
+				is empty. A dialog placed next to its
+				<code class="${hlmCode}">attachTo</code>
+				element (with
+				<code class="${hlmCode}">attachPositions</code>
+				) or by a
+				<code class="${hlmCode}">positionStrategy</code>
+				that is not global stays where the overlay puts it: moving is off for it.
 			</p>
 			<p class="${hlmP} mb-6">
 				For the keyboard, place a button with

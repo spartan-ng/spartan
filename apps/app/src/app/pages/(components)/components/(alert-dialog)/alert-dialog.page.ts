@@ -168,10 +168,18 @@ export const routeMeta: RouteMeta = {
 				place a button with
 				<code class="${hlmCode}">hlmAlertDialogMoveButton</code>
 				in the content, with an accessible name and a description: it does nothing on a click, but while it has focus
-				the arrow keys move the dialog, Shift with an arrow key moves it five times as far, and Home centres it. A
-				dialog attached to an element with
+				the arrow keys move the dialog, Shift with an arrow key moves it five times as far, and Home centres it. Only a
+				dialog that the overlay places with its global position strategy moves: the default, centred dialog, also with
 				<code class="${hlmCode}">attachTo</code>
-				stays where the overlay puts it: moving is off for it.
+				when
+				<code class="${hlmCode}">attachPositions</code>
+				is empty. A dialog placed next to its
+				<code class="${hlmCode}">attachTo</code>
+				element (with
+				<code class="${hlmCode}">attachPositions</code>
+				) or by a
+				<code class="${hlmCode}">positionStrategy</code>
+				that is not global stays where the overlay puts it: moving is off for it.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

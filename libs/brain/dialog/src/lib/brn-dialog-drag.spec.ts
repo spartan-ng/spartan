@@ -630,6 +630,21 @@ describe('BrnDialogDrag', () => {
 		expect(byTestId('attached-handle').hasAttribute('data-disabled')).toBe(true);
 	});
 
+	it('moves a dialog with attachTo and no attachPositions, which the overlay centres', async () => {
+		const { fixture } = await render(AttachedDialog, { componentProperties: { positions: [] } });
+		await waitFor(() => expect(byTestId('attached-handle')).toBeTruthy());
+		const pane = paneOf(byTestId('attached'));
+		await settled(pane);
+		const before = pane.getBoundingClientRect();
+
+		drag(byTestId('attached-handle'), 40, 30);
+		await nextFrame();
+
+		expect(pane.getBoundingClientRect().left - before.left).toBeCloseTo(40, 0);
+		expect(fixture.componentInstance.moves).toEqual([{ x: 40, y: 30 }]);
+		expect(byTestId('attached-handle').hasAttribute('data-disabled')).toBe(false);
+	});
+
 	it('starts centred on every opening', async () => {
 		const { fixture } = await openDraggable();
 		const centred = paneOf(byTestId('content')).getBoundingClientRect();

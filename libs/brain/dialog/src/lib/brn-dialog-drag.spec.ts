@@ -1,7 +1,7 @@
 import { Dir } from '@angular/cdk/bidi';
 import { CdkDrag, type CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
 import { userEvent } from '@vitest/browser/context';
@@ -453,6 +453,24 @@ describe('BrnDialogDrag', () => {
 		await waitFor(() => {
 			expect(pane.getBoundingClientRect().left).toBeCloseTo(30, 0);
 			expect(pane.getBoundingClientRect().top).toBeCloseTo(20, 0);
+		});
+		area.remove();
+	});
+
+	it('takes the boundary as an ElementRef of a page element', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:400px;height:300px';
+		document.body.appendChild(area);
+		const { fixture } = await openDraggable();
+		fixture.componentInstance.boundary.set(new ElementRef(area));
+		fixture.detectChanges();
+		const pane = paneOf(byTestId('content'));
+
+		drag(byTestId('title'), 5000, 5000);
+
+		await waitFor(() => {
+			expect(pane.getBoundingClientRect().right).toBeCloseTo(400, 0);
+			expect(pane.getBoundingClientRect().bottom).toBeCloseTo(300, 0);
 		});
 		area.remove();
 	});

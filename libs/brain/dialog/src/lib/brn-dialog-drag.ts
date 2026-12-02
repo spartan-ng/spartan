@@ -20,8 +20,11 @@ import {
 } from '@angular/core';
 import { registerBrnDialogDragControl } from './brn-dialog-drag-control';
 
-/** The area a draggable dialog stays inside. `'viewport'` is the overlay container, which covers the window. */
-export type BrnDialogDragBoundary = 'viewport' | string | ElementRef<HTMLElement> | HTMLElement;
+/**
+ * The area a draggable dialog stays inside: `'viewport'` (the overlay container, which covers the
+ * window) or an element of the page.
+ */
+export type BrnDialogDragBoundary = 'viewport' | ElementRef<HTMLElement> | HTMLElement;
 
 /** Offset of a moved dialog from its centred position, in pixels. */
 export interface BrnDialogDragPosition {
@@ -217,7 +220,6 @@ export class BrnDialogDrag {
 	private _boundaryElement(): HTMLElement | null {
 		const boundary = this.boundary();
 		if (boundary === 'viewport') return this._element.nativeElement.closest<HTMLElement>(VIEWPORT_SELECTOR);
-		if (typeof boundary === 'string') return this._element.nativeElement.closest<HTMLElement>(boundary);
 		return boundary instanceof ElementRef ? boundary.nativeElement : boundary;
 	}
 }

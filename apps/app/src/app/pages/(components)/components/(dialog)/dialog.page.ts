@@ -189,7 +189,7 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">hlmDialogDragHandle</code>
 				on its header and, for the keyboard, a button with
 				<code class="${hlmCode}">hlmDialogMoveButton</code>
-				in its template. The component reaches
+				in its template. With the host directive the component reaches
 				<code class="${hlmCode}">reset()</code>
 				with
 				<code class="${hlmCode}">inject(BrnDialogDrag)</code>
@@ -202,7 +202,13 @@ export const routeMeta: RouteMeta = {
 				, put
 				<code class="${hlmCode}">hlmDialogDrag</code>
 				with its inputs on an element of the component's template that holds the handle and the move button, instead of
-				the host directive.
+				the host directive; the component then reaches
+				<code class="${hlmCode}">reset()</code>
+				with
+				<code class="${hlmCode}">viewChild(BrnDialogDrag)</code>
+				or with
+				<code class="${hlmCode}">#drag="brnDialogDrag"</code>
+				in its template. Use one of the two ways, not both on one dialog.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

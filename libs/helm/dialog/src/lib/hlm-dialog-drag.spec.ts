@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrnDialogDrag, type BrnDialogDragBoundary, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { render, waitFor } from '@testing-library/angular';
@@ -119,6 +119,7 @@ class DraggableServiceContent {
 	template: `
 		<div
 			hlmDialogDrag
+			#drag="brnDialogDrag"
 			[boundary]="_context.boundary"
 			[keyboardStep]="_context.step"
 			[hlmDialogDragDisabled]="_context.disabled"
@@ -127,6 +128,8 @@ class DraggableServiceContent {
 				<h3 hlmDialogTitle>With inputs</h3>
 			</hlm-dialog-header>
 			<button hlmDialogMoveButton data-testid="move">Move</button>
+			<button data-testid="reset-view-child" (click)="_drag().reset()">Reset</button>
+			<button data-testid="reset-template" (click)="drag.reset()">Reset</button>
 		</div>
 	`,
 })
@@ -136,6 +139,7 @@ class ServiceContentWithInputs {
 		step: number;
 		disabled: boolean;
 	}>();
+	protected readonly _drag = viewChild.required(BrnDialogDrag);
 }
 
 @Component({
@@ -274,6 +278,27 @@ describe('HlmDialogDrag', () => {
 		document.querySelector<HTMLButtonElement>('[data-testid="reset"]')!.click();
 
 		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		ref.forceClose();
+	});
+
+	it('reaches reset() with viewChild(BrnDialogDrag) or #drag when hlmDialogDrag is on an element of a service dialog template', async () => {
+		await render('', {});
+		const ref = TestBed.inject(HlmDialogService).open(ServiceContentWithInputs, {
+			context: { boundary: 'viewport', step: 10, disabled: false },
+		});
+		await settle();
+		const centred = pane().getBoundingClientRect();
+
+		for (const reset of ['reset-view-child', 'reset-template']) {
+			drag(handle(), 20, 15);
+			await nextFrame();
+			expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(20, 0);
+
+			document.querySelector<HTMLButtonElement>(`[data-testid="${reset}"]`)!.click();
+
+			expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+			expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
+		}
 		ref.forceClose();
 	});
 

@@ -113,7 +113,7 @@ export const routeMeta: RouteMeta = {
 			</p>
 
 			<spartan-page-bottom-nav>
-				<spartan-page-bottom-nav-link href="/ai-elements/tool" label="Tool" />
+				<spartan-page-bottom-nav-link href="/ai-elements/suggestion" label="Suggestion" />
 				<spartan-page-bottom-nav-link direction="previous" href="/ai-elements/prompt-input" label="Prompt Input" />
 			</spartan-page-bottom-nav>
 		</section>

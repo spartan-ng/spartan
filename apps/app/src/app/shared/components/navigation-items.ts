@@ -105,6 +105,7 @@ export const aiElements: (Link & { description: string })[] = [
 		description: 'A message field with attachments and a send button.',
 	},
 	{ label: 'Reasoning', url: '/reasoning', new: true, description: "The agent's thinking as it streams." },
+	{ label: 'Suggestion', url: '/suggestion', new: true, description: 'A prompt you can send in one click.' },
 	{ label: 'Tool', url: '/tool', new: true, description: 'A tool call, from input to output.' },
 ];
 

@@ -4,6 +4,7 @@ export type PrimitiveSnippet =
 	| 'ai-elements-message'
 	| 'ai-elements-prompt-input'
 	| 'ai-elements-reasoning'
+	| 'ai-elements-suggestion'
 	| 'ai-elements-tool'
 	| 'alert'
 	| 'alert-dialog'

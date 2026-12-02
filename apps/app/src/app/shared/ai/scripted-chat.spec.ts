@@ -176,4 +176,100 @@ describe('ScriptedChatSession', () => {
 		expect(session.messages()).toEqual([]);
 		expect(session.status()).toBe('ready');
 	});
+	describe('fallback reply', () => {
+		const typed = (id: string, text: string) => ({
+			id,
+			role: 'user' as const,
+			parts: [{ type: 'text' as const, text, state: 'done' as const }],
+		});
+
+		it('answers a message that is not in the script, word by word, and ends in the finished state', async () => {
+			const chat = createChat().user('Hello').assistant('Hi');
+			const session = new ScriptedChatSession(chat, { delayMs: 10, fallback: 'Only the script.' });
+
+			const sent = session.sendMessage(typed('typed-1', 'Something else'));
+
+			expect(session.status()).toBe('submitted');
+
+			await vi.advanceTimersByTimeAsync(20);
+
+			expect(session.status()).toBe('streaming');
+			expect(getMessageText(session.messages()[1])).toBe('Only ');
+
+			await vi.runAllTimersAsync();
+			await sent;
+
+			expect(session.status()).toBe('ready');
+			expect(session.messages().map((message) => message.role)).toEqual(['user', 'assistant']);
+			expect(getMessageText(session.messages()[1])).toBe('Only the script.');
+		});
+
+		it('gives every fallback reply its own id', async () => {
+			const session = new ScriptedChatSession(createChat(), { delayMs: 1, fallback: 'No.' });
+
+			void session.sendMessage(typed('typed-1', 'One'));
+			await vi.runAllTimersAsync();
+			void session.sendMessage(typed('typed-2', 'Two'));
+			await vi.runAllTimersAsync();
+
+			const ids = session.messages().map((message) => message.id);
+			expect(new Set(ids).size).toBe(4);
+		});
+
+		it('adds no reply when there is no fallback', async () => {
+			const session = new ScriptedChatSession(createChat(), { delayMs: 1 });
+
+			void session.sendMessage(typed('typed-1', 'Something else'));
+			await vi.runAllTimersAsync();
+
+			expect(session.messages()).toHaveLength(1);
+			expect(session.status()).toBe('ready');
+		});
+
+		it('does not use the fallback for a scripted message that has no scripted reply', async () => {
+			const chat = createChat().user('Last word.');
+			const session = new ScriptedChatSession(chat, { delayMs: 1, fallback: 'No.' });
+
+			void session.sendMessage(chat.get(1)[0]);
+			await vi.runAllTimersAsync();
+
+			expect(session.messages()).toHaveLength(1);
+		});
+
+		it('keeps the partial reply when it is stopped while the fallback streams', async () => {
+			const session = new ScriptedChatSession(createChat(), { delayMs: 10, fallback: 'One two three' });
+
+			void session.sendMessage(typed('typed-1', 'Hi'));
+			await vi.advanceTimersByTimeAsync(20);
+			session.stop();
+			await vi.runAllTimersAsync();
+
+			expect(session.status()).toBe('ready');
+			expect(getMessageText(session.messages()[1])).toBe('One ');
+			expect(session.messages()[1].parts[0]).toMatchObject({ state: 'streaming' });
+		});
+
+		it('drops the fallback reply when the transcript is replaced while it streams', async () => {
+			const session = new ScriptedChatSession(createChat(), { delayMs: 10, fallback: 'One two three' });
+
+			void session.sendMessage(typed('typed-1', 'Hi'));
+			await vi.advanceTimersByTimeAsync(20);
+			session.setMessages([]);
+			await vi.runAllTimersAsync();
+
+			expect(session.messages()).toEqual([]);
+			expect(session.status()).toBe('ready');
+		});
+
+		it('ignores a message sent while a reply is streaming', async () => {
+			const session = new ScriptedChatSession(createChat(), { delayMs: 10, fallback: 'One two' });
+
+			void session.sendMessage(typed('typed-1', 'Hi'));
+			await vi.advanceTimersByTimeAsync(10);
+			void session.sendMessage(typed('typed-2', 'Again'));
+			await vi.runAllTimersAsync();
+
+			expect(session.messages().map((message) => message.id)).not.toContain('typed-2');
+		});
+	});
 });

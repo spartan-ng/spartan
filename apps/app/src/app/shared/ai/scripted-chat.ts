@@ -277,6 +277,8 @@ export type ScriptedChatOptions = {
 	messages?: ChatMessage[];
 	/** Default delay between words of streamed text and reasoning. */
 	delayMs?: number;
+	/** The reply to a message that is not part of the script, such as text the person typed. */
+	fallback?: string;
 };
 
 type PendingApproval = { options: ToolOptions };
@@ -289,6 +291,7 @@ export class ScriptedChatSession {
 	/** The scripted turn each continued reply has reached. Continuations keep the ID of the first one. */
 	private readonly _reached = new Map<string, number>();
 	private _generation = 0;
+	private _fallbackReplies = 0;
 
 	public readonly messages = this._messages.asReadonly();
 	public readonly status = this._status.asReadonly();
@@ -324,6 +327,12 @@ export class ScriptedChatSession {
 
 		const index = this._chat.turns.findIndex((turn) => turn.id === message.id);
 		const reply = index === -1 ? undefined : this._chat.turns[index + 1];
+
+		if (index === -1 && this._options.fallback !== undefined) {
+			await this._replyWithFallback(this._options.fallback, generation);
+			return;
+		}
+
 		if (reply?.role !== 'assistant') return;
 
 		this._status.set('submitted');
@@ -331,6 +340,17 @@ export class ScriptedChatSession {
 
 		this._messages.update((messages) => [...messages, { id: reply.id, role: 'assistant', parts: [] }]);
 		if (!(await this._stream(reply.id, runBuilder(reply.build), generation))) return;
+
+		this._status.set('ready');
+	}
+
+	private async _replyWithFallback(text: string, generation: number): Promise<void> {
+		this._status.set('submitted');
+		if (!(await this._wait(this._options.delayMs ?? 50, generation))) return;
+
+		const id = `fallback-${++this._fallbackReplies}`;
+		this._messages.update((messages) => [...messages, { id, role: 'assistant', parts: [] }]);
+		if (!(await this._stream(id, [{ kind: 'text', text }], generation))) return;
 
 		this._status.set('ready');
 	}

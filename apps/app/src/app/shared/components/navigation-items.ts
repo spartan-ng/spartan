@@ -96,6 +96,7 @@ export const forms: Link[] = [
 ];
 
 export const aiElements: (Link & { description: string })[] = [
+	{ label: 'Chat', url: '/chat', new: true, description: 'The whole thread, with the agent streaming its reply.' },
 	{ label: 'Confirmation', url: '/confirmation', new: true, description: 'Approve or deny a tool before it runs.' },
 	{ label: 'Message', url: '/message', new: true, description: 'One turn: the question and the reply.' },
 	{

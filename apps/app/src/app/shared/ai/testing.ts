@@ -50,7 +50,8 @@ export function mountDemo<T>(component: Type<T>) {
 	return { fixture, element, text, button, click, advance, lines, expanded };
 }
 
-function stubBrowserApis(): void {
+/** Gives jsdom the browser APIs the docs components use. Pair it with `vi.unstubAllGlobals()`. */
+export function stubBrowserApis(): void {
 	Object.defineProperty(window, 'matchMedia', {
 		configurable: true,
 		writable: true,

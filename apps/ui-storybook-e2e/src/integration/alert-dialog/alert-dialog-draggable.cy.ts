@@ -44,6 +44,19 @@ const dragHandle = (dx: number, dy: number) => {
 	});
 };
 
+/** Presses on the handle, moves the pointer by 1 and then 2 pixels (below the drag threshold) and releases it. */
+const pressWithJitter = () => {
+	cy.get(HANDLE).then(($handle) => {
+		const rect = $handle[0].getBoundingClientRect();
+		const x = Math.round(rect.left + 20);
+		const y = Math.round(rect.top + 10);
+		cy.get('body').realMouseDown({ x, y, position: 'topLeft' });
+		cy.get('body').realMouseMove(x + 1, y, { position: 'topLeft' });
+		cy.get('body').realMouseMove(x + 2, y, { position: 'topLeft' });
+		cy.get('body').realMouseUp({ x: x + 2, y, position: 'topLeft' });
+	});
+};
+
 /** Opens the dialog and yields the centred pane once it stands still (after the open animation). */
 const openCentred = (): Cypress.Chainable<Box> => {
 	cy.findByText(/delete account/i).click();
@@ -91,13 +104,19 @@ describe('alert-dialog--draggable', () => {
 		cy.findByRole('alertdialog').should('not.exist');
 	});
 
-	it('keeps a click on the header a click and the focus on the first button', () => {
+	it('keeps a click on the header a click, also with a jitter below the drag threshold, and the focus on the first button', () => {
+		let clicks = 0;
 		openCentred().then((before) => {
-			cy.focused().should('contain.text', 'Cancel');
-			cy.get(HANDLE).realClick({ position: 'topLeft', x: 20, y: 10 });
-			expectPane((after) => expect(after.left).to.equal(before.left));
+			cy.focused().should('match', 'button').and('have.text', 'Cancel');
+			cy.get(HANDLE).then(($handle) => $handle[0].addEventListener('click', () => clicks++));
+			pressWithJitter();
+			cy.wrap(null).should(() => expect(clicks, 'clicks on the header').to.equal(1));
+			paneBox().then((after) => {
+				expect(after.left).to.equal(before.left);
+				expect(after.top).to.equal(before.top);
+			});
 		});
-		cy.focused().should('contain.text', 'Cancel');
+		cy.focused().should('match', 'button').and('have.text', 'Cancel');
 	});
 
 	it('moves back into the viewport when the window shrinks', () => {
@@ -116,7 +135,7 @@ describe('alert-dialog--draggable', () => {
 
 	it('moves with the arrow keys on the move button, centres with Home and still closes with Cancel', () => {
 		openCentred().then((centred) => {
-			cy.focused().should('contain.text', 'Cancel');
+			cy.focused().should('match', 'button').and('have.text', 'Cancel');
 			cy.findByRole('button', { name: 'Move' }).should('have.attr', 'aria-describedby').and('not.be.empty');
 			cy.findByRole('button', { name: 'Move' }).focus();
 			cy.realPress('ArrowRight');

@@ -165,7 +165,9 @@ describe('dialog--draggable-dynamic-component', () => {
 
 	it('moves a dialog opened through the service by its header and with the keys, and still closes on Escape', () => {
 		openCentred().then((centred) => {
-			cy.focused().should('have.attr', 'id', 'dynamic-name');
+			cy.focused()
+				.should('have.attr', 'id')
+				.and('match', /^draggable-dynamic-name-/);
 			dragHandle(-200, -120);
 			expectPane((moved) => {
 				expect(moved.left - centred.left).to.be.closeTo(-200, 1);

@@ -92,12 +92,15 @@ export const Draggable: Story = {
 	}),
 };
 
-let nextMoveHintId = 0;
+let nextDraggableDynamicId = 0;
 
 @Component({
 	selector: 'draggable-dynamic-content',
 	imports: [HlmDialogImports, HlmButtonImports, HlmInput, HlmLabel],
 	hostDirectives: [HlmDialogDrag],
+	host: {
+		class: 'flex flex-col gap-4',
+	},
 	template: `
 		<hlm-dialog-header hlmDialogDragHandle>
 			<h3 hlmDialogTitle>Edit profile</h3>
@@ -106,23 +109,22 @@ let nextMoveHintId = 0;
 			</p>
 		</hlm-dialog-header>
 		<div class="grid gap-2">
-			<label hlmLabel for="dynamic-name">Name</label>
-			<input hlmInput id="dynamic-name" value="Pedro Duarte" />
+			<label hlmLabel [for]="_nameId">Name</label>
+			<input hlmInput [id]="_nameId" value="Pedro Duarte" />
 		</div>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="ghost" hlmDialogMoveButton [attr.aria-describedby]="moveHintId">Move</button>
-			<span class="sr-only" [id]="moveHintId">Use the arrow keys to move the dialog. Home centres it.</span>
+			<button hlmBtn variant="ghost" hlmDialogMoveButton [attr.aria-describedby]="_moveHintId">Move</button>
+			<span class="sr-only" [id]="_moveHintId">Use the arrow keys to move the dialog. Home centres it.</span>
 			<button hlmBtn variant="outline" (click)="close()">Cancel</button>
 		</hlm-dialog-footer>
 	`,
-	host: {
-		class: 'flex flex-col gap-4',
-	},
 })
 class DraggableDynamicContent {
 	private readonly _dialogRef = inject(BrnDialogRef);
-	// The component can be open more than once: each instance gets its own id.
-	protected readonly moveHintId = `draggable-dynamic-move-hint-${nextMoveHintId++}`;
+	// The component can be open more than once: each instance gets its own ids.
+	private readonly _id = nextDraggableDynamicId++;
+	protected readonly _nameId = `draggable-dynamic-name-${this._id}`;
+	protected readonly _moveHintId = `draggable-dynamic-move-hint-${this._id}`;
 
 	public close() {
 		this._dialogRef.close();

@@ -19,12 +19,17 @@ const DIRECTIONS: Record<string, [number, number]> = {
 	exportAs: 'brnDialogMoveButton',
 	host: {
 		type: 'button',
-		'[attr.aria-disabled]': '_control?.disabled() ? "true" : null',
+		'[attr.aria-disabled]': '_disabled() ? "true" : null',
 		'(keydown)': '_onKeydown($event)',
 	},
 })
 export class BrnDialogMoveButton {
 	protected readonly _control = brnDialogDragControl(inject(BrnDialogDrag, { optional: true }));
+
+	/** Without a `BrnDialogDrag` around it the button moves nothing, so it is marked disabled too. */
+	protected _disabled(): boolean {
+		return !this._control || this._control.disabled();
+	}
 
 	protected _onKeydown(event: KeyboardEvent): void {
 		const control = this._control;

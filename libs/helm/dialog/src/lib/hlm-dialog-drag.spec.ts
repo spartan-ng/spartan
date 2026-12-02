@@ -107,13 +107,14 @@ class PlainDialogHost {}
 class DraggableServiceContent {}
 
 @Component({
-	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDragHandle],
+	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDragHandle, HlmDialogMoveButton],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
 			<h3 hlmDialogTitle>Opened by the service</h3>
 		</hlm-dialog-header>
 		<input data-testid="field" />
+		<button hlmDialogMoveButton data-testid="move">Move</button>
 	`,
 })
 class ServiceContentWithHandle {}
@@ -311,6 +312,9 @@ describe('HlmDialogDrag', () => {
 
 		expect(pane().getBoundingClientRect().top).toBe(before.top);
 		expect(pane().style.transform).toBe('');
+		// Without a drag the handle and the move button are marked disabled.
+		expect(handle().hasAttribute('data-disabled')).toBe(true);
+		expect(document.querySelector('[data-testid="move"]')!.getAttribute('aria-disabled')).toBe('true');
 		ref.forceClose();
 	});
 

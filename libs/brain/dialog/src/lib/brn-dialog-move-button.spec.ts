@@ -34,6 +34,22 @@ class DialogWithMoveButton {
 	public readonly moves: BrnDialogDragPosition[] = [];
 }
 
+@Component({
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDragHandle, BrnDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnDialog state="open">
+			<ng-template brnDialogContent>
+				<section data-testid="content" style="display:block;width:200px;height:120px">
+					<header brnDialogDragHandle data-testid="handle">Title</header>
+					<button brnDialogMoveButton data-testid="move">Move</button>
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class DialogWithoutDrag {}
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 function byTestId(id: string): HTMLElement {
@@ -137,6 +153,14 @@ describe('BrnDialogMoveButton', () => {
 		expect(pane().getBoundingClientRect().left).toBe(centred.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
 		expect(byTestId('move').getAttribute('aria-disabled')).toBe('true');
+	});
+
+	it('marks the button and the handle disabled in a dialog without brnDialogDrag', async () => {
+		await render(DialogWithoutDrag);
+		await waitFor(() => expect(byTestId('move')).toBeTruthy());
+
+		expect(byTestId('move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('handle').hasAttribute('data-disabled')).toBe(true);
 	});
 
 	it('leaves Tab alone and lets Escape close the dialog', async () => {

@@ -46,6 +46,30 @@ class DraggableAlertDialogHost {
 	public readonly moves: { x: number; y: number }[] = [];
 }
 
+@Component({
+	imports: [
+		HlmAlertDialog,
+		HlmAlertDialogContent,
+		HlmAlertDialogPortal,
+		HlmAlertDialogHeader,
+		HlmAlertDialogTitle,
+		HlmAlertDialogDragHandle,
+		HlmAlertDialogMoveButton,
+	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<hlm-alert-dialog state="open">
+			<hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+				<hlm-alert-dialog-header hlmAlertDialogDragHandle data-testid="handle">
+					<h2 hlmAlertDialogTitle>Delete?</h2>
+				</hlm-alert-dialog-header>
+				<button hlmAlertDialogMoveButton data-testid="move">Move</button>
+			</hlm-alert-dialog-content>
+		</hlm-alert-dialog>
+	`,
+})
+class AlertDialogWithoutDragHost {}
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 const handle = () => document.querySelector<HTMLElement>('[data-testid="handle"]')!;
@@ -147,6 +171,14 @@ describe('HlmAlertDialogDrag', () => {
 			expect(pane().getBoundingClientRect().top).toBeCloseTo(20, 0);
 		});
 		area.remove();
+	});
+
+	it('marks the handle and the move button disabled without hlmAlertDialogDrag', async () => {
+		await render(AlertDialogWithoutDragHost);
+		await waitFor(() => expect(handle()).toBeTruthy());
+
+		expect(handle().hasAttribute('data-disabled')).toBe(true);
+		expect(document.querySelector('[data-testid="move"]')!.getAttribute('aria-disabled')).toBe('true');
 	});
 
 	it('moves with the arrow keys on hlmAlertDialogMoveButton and centres with Home', async () => {

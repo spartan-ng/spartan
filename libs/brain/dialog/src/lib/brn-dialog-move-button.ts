@@ -1,6 +1,7 @@
 import { Directive, inject } from '@angular/core';
 import { BrnDialogDrag } from './brn-dialog-drag';
 import { brnDialogDragControl } from './brn-dialog-drag-control';
+import { BrnDialogRef } from './brn-dialog-ref';
 
 const DIRECTIONS: Record<string, [number, number]> = {
 	ArrowLeft: [-1, 0],
@@ -24,7 +25,10 @@ const DIRECTIONS: Record<string, [number, number]> = {
 	},
 })
 export class BrnDialogMoveButton {
-	protected readonly _control = brnDialogDragControl(inject(BrnDialogDrag, { optional: true }));
+	protected readonly _control = brnDialogDragControl(
+		inject(BrnDialogDrag, { optional: true }),
+		inject(BrnDialogRef, { optional: true }),
+	);
 
 	/** Without a `BrnDialogDrag` around it the button moves nothing, so it is marked disabled too. */
 	protected _disabled(): boolean {

@@ -2,7 +2,7 @@ import { Dir } from '@angular/cdk/bidi';
 import { CdkDrag, type CdkDragDrop, CdkDropList, DragRef } from '@angular/cdk/drag-drop';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ViewportRuler } from '@angular/cdk/scrolling';
-import { ChangeDetectionStrategy, Component, ElementRef, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, waitFor } from '@testing-library/angular';
 import { userEvent } from '@vitest/browser/context';
@@ -93,6 +93,102 @@ class DraggableDialogComponent {}
 	`,
 })
 class NestedDialogs {}
+
+@Component({
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnDialog state="open">
+			<ng-template brnDialogContent>
+				<section brnDialogDrag (moved)="outerMoves.push($event)" data-testid="outer" style="${CONTENT_STYLE}">
+					<header brnDialogDragHandle data-testid="outer-handle">Outer</header>
+					<div brnDialog #inner="brnDialog">
+						<ng-template brnDialogContent>
+							<section data-testid="inner" style="display:block;width:150px;height:100px">
+								<header brnDialogDragHandle data-testid="inner-handle">Inner</header>
+								<button brnDialogMoveButton data-testid="inner-move">Move</button>
+							</section>
+						</ng-template>
+					</div>
+					<button data-testid="open-inner" (click)="inner.open()">Open</button>
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class PlainDialogInsideDraggable {
+	public readonly outerMoves: BrnDialogDragPosition[] = [];
+}
+
+@Component({
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnDialog state="open">
+			<ng-template brnDialogContent>
+				<section data-testid="outer" style="${CONTENT_STYLE}">
+					<header brnDialogDragHandle data-testid="outer-handle">Outer</header>
+					<button brnDialogMoveButton data-testid="outer-move">Move</button>
+					<div brnDialog #inner="brnDialog">
+						<ng-template brnDialogContent>
+							<section brnDialogDrag data-testid="inner" style="display:block;width:150px;height:100px">
+								<header brnDialogDragHandle data-testid="inner-handle">Inner</header>
+								<button brnDialogMoveButton data-testid="inner-move">Move</button>
+							</section>
+						</ng-template>
+					</div>
+					<button data-testid="open-inner" (click)="inner.open()">Open</button>
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class DraggableDialogInsidePlain {}
+
+@Component({
+	imports: [BrnDialogDragHandle, BrnDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	host: { style: 'display:block;width:150px;height:100px', 'data-testid': 'inner' },
+	template: `
+		<header brnDialogDragHandle data-testid="inner-handle">Inner</header>
+		<button brnDialogMoveButton data-testid="inner-move">Move</button>
+	`,
+})
+class PlainServiceContent {}
+
+/** Opens PlainServiceContent through BrnDialogService with its own view container, inside the outer drag. */
+@Component({
+	selector: 'brn-open-from-inside',
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<button data-testid="open-inner" (click)="open()">Open</button>
+	`,
+})
+class OpenFromInside {
+	private readonly _service = inject(BrnDialogService);
+	private readonly _vcr = inject(ViewContainerRef);
+	public open(): void {
+		this._service.open(PlainServiceContent, this._vcr);
+	}
+}
+
+@Component({
+	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, OpenFromInside],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnDialog state="open">
+			<ng-template brnDialogContent>
+				<section brnDialogDrag (moved)="outerMoves.push($event)" data-testid="outer" style="${CONTENT_STYLE}">
+					<header brnDialogDragHandle data-testid="outer-handle">Outer</header>
+					<brn-open-from-inside />
+				</section>
+			</ng-template>
+		</div>
+	`,
+})
+class ServiceDialogFromInsideDraggable {
+	public readonly outerMoves: BrnDialogDragPosition[] = [];
+}
 
 @Component({
 	imports: [BrnDialog, BrnDialogContent, BrnDialogDrag, BrnDialogDragHandle, BrnDialogMoveButton],
@@ -696,6 +792,82 @@ describe('BrnDialogDrag', () => {
 
 		expect(innerPane.getBoundingClientRect().left - innerBefore.left).toBeCloseTo(50, 0);
 		expect(outerPane.getBoundingClientRect().left).toBe(outerBefore.left);
+	});
+
+	it('leaves the handle and the move button of an inner dialog without brnDialogDrag to their own dialog', async () => {
+		const withHandles = vi.spyOn(DragRef.prototype, 'withHandles');
+		const { fixture } = await render(PlainDialogInsideDraggable);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		const outerPane = paneOf(byTestId('outer'));
+		await settled(outerPane);
+		drag(byTestId('outer-handle'), 40, 30);
+		await nextFrame();
+		const moved = outerPane.getBoundingClientRect();
+		expect(fixture.componentInstance.outerMoves).toEqual([{ x: 40, y: 30 }]);
+
+		byTestId('open-inner').click();
+		await waitFor(() => expect(byTestId('inner-handle')).toBeTruthy());
+		await nextFrame();
+
+		expect(byTestId('inner-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('inner-handle').hasAttribute('data-disabled')).toBe(true);
+		for (const key of ['ArrowRight', 'Home']) {
+			byTestId('inner-move').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		}
+		byTestId('inner-handle').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+		await nextFrame();
+
+		expect(outerPane.getBoundingClientRect().left).toBe(moved.left);
+		expect(outerPane.getBoundingClientRect().top).toBe(moved.top);
+		expect(fixture.componentInstance.outerMoves).toEqual([{ x: 40, y: 30 }]);
+		expect(withHandles.mock.calls.some(([handles]) => handles.includes(byTestId('inner-handle')))).toBe(false);
+	});
+
+	it('moves an inner draggable dialog inside an outer one that is not, and leaves the outer controls disabled', async () => {
+		await render(DraggableDialogInsidePlain);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		expect(byTestId('outer-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('outer-handle').hasAttribute('data-disabled')).toBe(true);
+
+		byTestId('open-inner').click();
+		await waitFor(() => expect(byTestId('inner-handle')).toBeTruthy());
+		const innerPane = paneOf(byTestId('inner'));
+		await settled(innerPane);
+		const before = innerPane.getBoundingClientRect();
+		expect(byTestId('inner-move').hasAttribute('aria-disabled')).toBe(false);
+
+		drag(byTestId('inner-handle'), 30, 20);
+		await nextFrame();
+		expect(innerPane.getBoundingClientRect().left - before.left).toBeCloseTo(30, 0);
+		byTestId('inner-move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
+		);
+		expect(innerPane.getBoundingClientRect().left).toBeCloseTo(before.left, 0);
+	});
+
+	it('leaves the controls of a service dialog opened with a view container inside a draggable dialog to that dialog', async () => {
+		const { fixture } = await render(ServiceDialogFromInsideDraggable);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		const outerPane = paneOf(byTestId('outer'));
+		await settled(outerPane);
+		drag(byTestId('outer-handle'), 40, 30);
+		await nextFrame();
+		const moved = outerPane.getBoundingClientRect();
+
+		byTestId('open-inner').click();
+		await waitFor(() => expect(byTestId('inner-handle')).toBeTruthy());
+		await nextFrame();
+
+		expect(byTestId('inner-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('inner-handle').hasAttribute('data-disabled')).toBe(true);
+		byTestId('inner-move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
+		);
+		byTestId('inner-handle').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+		await nextFrame();
+
+		expect(outerPane.getBoundingClientRect().left).toBe(moved.left);
+		expect(fixture.componentInstance.outerMoves).toEqual([{ x: 40, y: 30 }]);
 	});
 
 	it('centres the dialog with reset(), also while moving is turned off', async () => {

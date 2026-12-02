@@ -1,6 +1,7 @@
 import { DestroyRef, Directive, ElementRef, inject, Renderer2 } from '@angular/core';
 import { BrnDialogDrag } from './brn-dialog-drag';
 import { brnDialogDragControl } from './brn-dialog-drag-control';
+import { BrnDialogRef } from './brn-dialog-ref';
 
 /** Controls that keep their own pointer handling inside a handle: a press on them never starts a move. */
 const INTERACTIVE_SELECTOR = [
@@ -39,7 +40,10 @@ const INTERACTIVE_SELECTOR = [
 })
 export class BrnDialogDragHandle {
 	private readonly _element = inject<ElementRef<HTMLElement>>(ElementRef);
-	private readonly _control = brnDialogDragControl(inject(BrnDialogDrag, { optional: true }));
+	private readonly _control = brnDialogDragControl(
+		inject(BrnDialogDrag, { optional: true }),
+		inject(BrnDialogRef, { optional: true }),
+	);
 
 	constructor() {
 		const element = this._element.nativeElement;

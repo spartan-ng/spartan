@@ -70,6 +70,46 @@ class DraggableAlertDialogHost {
 })
 class AlertDialogWithoutDragHost {}
 
+@Component({
+	imports: [
+		HlmAlertDialog,
+		HlmAlertDialogContent,
+		HlmAlertDialogPortal,
+		HlmAlertDialogHeader,
+		HlmAlertDialogTitle,
+		HlmAlertDialogDrag,
+		HlmAlertDialogDragHandle,
+		HlmAlertDialogMoveButton,
+	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<hlm-alert-dialog state="open">
+			<hlm-alert-dialog-content
+				*hlmAlertDialogPortal="let ctx"
+				hlmAlertDialogDrag
+				(moved)="outerMoves.push($event)"
+				style="display: block; width: 300px; height: 160px"
+			>
+				<hlm-alert-dialog-header hlmAlertDialogDragHandle data-testid="outer-handle">
+					<h2 hlmAlertDialogTitle>Outer</h2>
+				</hlm-alert-dialog-header>
+				<hlm-alert-dialog [state]="innerState()">
+					<hlm-alert-dialog-content *hlmAlertDialogPortal="let inner" style="display: block; width: 200px">
+						<hlm-alert-dialog-header hlmAlertDialogDragHandle data-testid="inner-handle">
+							<h2 hlmAlertDialogTitle>Inner</h2>
+						</hlm-alert-dialog-header>
+						<button hlmAlertDialogMoveButton data-testid="inner-move">Move</button>
+					</hlm-alert-dialog-content>
+				</hlm-alert-dialog>
+			</hlm-alert-dialog-content>
+		</hlm-alert-dialog>
+	`,
+})
+class PlainAlertDialogInsideDraggableHost {
+	public readonly innerState = signal<'open' | 'closed'>('closed');
+	public readonly outerMoves: { x: number; y: number }[] = [];
+}
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 const handle = () => document.querySelector<HTMLElement>('[data-testid="handle"]')!;
@@ -178,6 +218,32 @@ describe('HlmAlertDialogDrag', () => {
 
 		expect(handle().hasAttribute('data-disabled')).toBe(true);
 		expect(document.querySelector('[data-testid="move"]')!.getAttribute('aria-disabled')).toBe('true');
+	});
+
+	it('leaves the handle and the move button of an inner alert dialog without hlmAlertDialogDrag to their own dialog', async () => {
+		const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+		const { fixture } = await render(PlainAlertDialogInsideDraggableHost);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		for (let i = 0; i < 3; i++) await nextFrame();
+		const outerPane = byTestId('outer-handle').closest<HTMLElement>('.cdk-overlay-pane')!;
+		drag(byTestId('outer-handle'), 20, 16);
+		await nextFrame();
+		const moved = outerPane.getBoundingClientRect();
+
+		fixture.componentInstance.innerState.set('open');
+		fixture.detectChanges();
+		await waitFor(() => expect(byTestId('inner-handle')).toBeTruthy());
+
+		expect(byTestId('inner-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('inner-handle').hasAttribute('data-disabled')).toBe(true);
+		byTestId('inner-move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
+		);
+		byTestId('inner-handle').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+		await nextFrame();
+
+		expect(outerPane.getBoundingClientRect().left).toBe(moved.left);
+		expect(fixture.componentInstance.outerMoves).toEqual([{ x: 20, y: 16 }]);
 	});
 
 	it('moves with the arrow keys on hlmAlertDialogMoveButton and centres with Home', async () => {

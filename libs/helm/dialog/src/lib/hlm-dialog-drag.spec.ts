@@ -155,7 +155,56 @@ class ServiceContentWithInputs {
 })
 class ServiceContentWithHandle {}
 
+@Component({
+	imports: [
+		HlmDialog,
+		HlmDialogContent,
+		HlmDialogPortal,
+		HlmDialogHeader,
+		HlmDialogTitle,
+		HlmDialogDrag,
+		HlmDialogDragHandle,
+		HlmDialogMoveButton,
+	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<hlm-dialog state="open">
+			<hlm-dialog-content
+				*hlmDialogPortal="let ctx"
+				hlmDialogDrag
+				(moved)="outerMoves.push($event)"
+				style="width: 300px"
+			>
+				<hlm-dialog-header hlmDialogDragHandle data-testid="outer-handle">
+					<h3 hlmDialogTitle>Outer</h3>
+				</hlm-dialog-header>
+				<button data-testid="open-service" (click)="openService()">Open through the service</button>
+				<hlm-dialog [state]="innerState()">
+					<hlm-dialog-content *hlmDialogPortal="let inner" style="width: 200px">
+						<hlm-dialog-header hlmDialogDragHandle data-testid="inner-handle">
+							<h3 hlmDialogTitle>Inner</h3>
+						</hlm-dialog-header>
+						<button hlmDialogMoveButton data-testid="inner-move">Move</button>
+					</hlm-dialog-content>
+				</hlm-dialog>
+			</hlm-dialog-content>
+		</hlm-dialog>
+	`,
+})
+class PlainDialogInsideDraggableHost {
+	private readonly _service = inject(HlmDialogService);
+	public readonly innerState = signal<'open' | 'closed'>('closed');
+	public readonly outerMoves: { x: number; y: number }[] = [];
+	public openService(): void {
+		this._service.open(ServiceContentWithHandle);
+	}
+}
+
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+function byTestId(id: string): HTMLElement {
+	return document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+}
 
 function handle(): HTMLElement {
 	return document.querySelector<HTMLElement>('[data-testid="handle"]')!;
@@ -341,6 +390,49 @@ describe('HlmDialogDrag', () => {
 		expect(move().getAttribute('aria-disabled')).toBe('true');
 		expect(handle().hasAttribute('data-disabled')).toBe(true);
 		await close(ref);
+	});
+
+	it('leaves the handle and the move button of an inner dialog without hlmDialogDrag to their own dialog', async () => {
+		const { fixture } = await render(PlainDialogInsideDraggableHost);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		for (let i = 0; i < 3; i++) await nextFrame();
+		const outerPane = byTestId('outer-handle').closest<HTMLElement>('.cdk-overlay-pane')!;
+		drag(byTestId('outer-handle'), 20, 15);
+		await nextFrame();
+		const moved = outerPane.getBoundingClientRect();
+
+		fixture.componentInstance.innerState.set('open');
+		fixture.detectChanges();
+		await waitFor(() => expect(byTestId('inner-handle')).toBeTruthy());
+
+		expect(byTestId('inner-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('inner-handle').hasAttribute('data-disabled')).toBe(true);
+		byTestId('inner-move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
+		);
+		byTestId('inner-handle').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+		await nextFrame();
+
+		expect(outerPane.getBoundingClientRect().left).toBe(moved.left);
+		expect(fixture.componentInstance.outerMoves).toEqual([{ x: 20, y: 15 }]);
+	});
+
+	it('gives a dialog opened through HlmDialogService from inside a draggable dialog no drag of the outer one', async () => {
+		const { fixture } = await render(PlainDialogInsideDraggableHost);
+		await waitFor(() => expect(byTestId('outer-handle')).toBeTruthy());
+		for (let i = 0; i < 3; i++) await nextFrame();
+
+		byTestId('open-service').click();
+		await waitFor(() => expect(byTestId('move')).toBeTruthy());
+		await nextFrame();
+
+		// The service opens without a view container: the opened component does not see the outer drag.
+		expect(byTestId('move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('handle').hasAttribute('data-disabled')).toBe(true);
+		byTestId('move').dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+		);
+		expect(fixture.componentInstance.outerMoves).toEqual([]);
 	});
 
 	it('styles the component of a service dialog with data-moving through the host directive', async () => {

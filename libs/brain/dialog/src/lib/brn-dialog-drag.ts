@@ -20,6 +20,7 @@ import {
 import { merge, Observable } from 'rxjs';
 import { debounceTime } from 'rxjs/operators';
 import { registerBrnDialogDragControl } from './brn-dialog-drag-control';
+import { BrnDialogRef } from './brn-dialog-ref';
 
 /**
  * The area a draggable dialog stays inside: `'viewport'` (the overlay container, which covers the
@@ -44,7 +45,8 @@ const GLOBAL_WRAPPER_CLASS = 'cdk-global-overlay-wrapper';
  * Makes the dialog movable by the pointer. Put it on the dialog content; the dialog moves by the
  * elements marked with `brnDialogDragHandle`. The moved element is the dialog's overlay pane, so
  * the content's open and close animations, the focus trap, Escape and scroll blocking are unchanged.
- * Every opening starts centred: the position is not kept between openings.
+ * Every opening starts centred: the position is not kept between openings. A handle and a move button
+ * work only for the `brnDialogDrag` of their own dialog, not for one of a dialog around it.
  *
  * Only a dialog the overlay places with its global position strategy moves: the default, centred
  * dialog, also with `attachTo` when `attachPositions` is empty. A dialog placed by a connected
@@ -88,7 +90,7 @@ export class BrnDialogDrag {
 	private readonly _dragDrop = inject(DragDrop);
 
 	constructor() {
-		registerBrnDialogDragControl(this, {
+		registerBrnDialogDragControl(this, inject(BrnDialogRef, { optional: true }), {
 			disabled: () => this._disabled(),
 			step: () => this.keyboardStep(),
 			moveBy: (dx, dy) => this._moveBy(dx, dy),

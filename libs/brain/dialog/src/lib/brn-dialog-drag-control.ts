@@ -21,12 +21,19 @@ export interface BrnDialogDragControl {
 	setHandleEnabled(handle: HTMLElement, enabled: boolean): void;
 }
 
-const controls = new WeakMap<object, BrnDialogDragControl>();
+const controls = new WeakMap<object, { dialog: object | null; control: BrnDialogDragControl }>();
 
-export function registerBrnDialogDragControl(drag: object, control: BrnDialogDragControl): void {
-	controls.set(drag, control);
+/** `dialog` is the `BrnDialogRef` the drag injects: the dialog it moves. */
+export function registerBrnDialogDragControl(drag: object, dialog: object | null, control: BrnDialogDragControl): void {
+	controls.set(drag, { dialog, control });
 }
 
-export function brnDialogDragControl(drag: object | null): BrnDialogDragControl | null {
-	return drag ? (controls.get(drag) ?? null) : null;
+/**
+ * The control of `drag` for a handle or a move button of `dialog`, or null. A dialog declared inside
+ * another dialog's content inherits the outer `BrnDialogDrag` through injection; its controls get no
+ * control from it, because the two inject different `BrnDialogRef`s.
+ */
+export function brnDialogDragControl(drag: object | null, dialog: object | null): BrnDialogDragControl | null {
+	const entry = drag ? controls.get(drag) : undefined;
+	return entry && entry.dialog === dialog ? entry.control : null;
 }

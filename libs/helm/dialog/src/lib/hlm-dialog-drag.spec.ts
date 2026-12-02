@@ -105,11 +105,11 @@ class PlainDialogHost {}
 		</hlm-dialog-header>
 		<input data-testid="field" />
 		<button hlmDialogMoveButton data-testid="move">Move</button>
-		<button data-testid="reset" (click)="drag.reset()">Reset</button>
+		<button data-testid="reset" (click)="_drag.reset()">Reset</button>
 	`,
 })
 class DraggableServiceContent {
-	protected readonly drag = inject(BrnDialogDrag);
+	protected readonly _drag = inject(BrnDialogDrag);
 }
 
 /** A service dialog that sets the drag's inputs: the directive sits on an element of its template. */
@@ -119,9 +119,9 @@ class DraggableServiceContent {
 	template: `
 		<div
 			hlmDialogDrag
-			[boundary]="context.boundary"
-			[keyboardStep]="context.step"
-			[hlmDialogDragDisabled]="context.disabled"
+			[boundary]="_context.boundary"
+			[keyboardStep]="_context.step"
+			[hlmDialogDragDisabled]="_context.disabled"
 		>
 			<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
 				<h3 hlmDialogTitle>With inputs</h3>
@@ -131,7 +131,7 @@ class DraggableServiceContent {
 	`,
 })
 class ServiceContentWithInputs {
-	protected readonly context = injectBrnDialogContext<{
+	protected readonly _context = injectBrnDialogContext<{
 		boundary: BrnDialogDragBoundary;
 		step: number;
 		disabled: boolean;

@@ -69,7 +69,9 @@ export const routeMeta: RouteMeta = {
 				</p>
 				<p>
 					<strong>spartan/typeset</strong>
-					is one CSS file that styles everything inside a
+					ports
+					<a href="https://ui.shadcn.com/docs/typeset" target="_blank" rel="noreferrer">shadcn/typeset</a>
+					to Angular. It's one CSS file that styles everything inside a
 					<code>typeset</code>
 					container. The file lives in your project, so you can change it directly when you need to.
 				</p>
@@ -98,14 +100,14 @@ export const routeMeta: RouteMeta = {
 			<div class="typeset">
 				<spartan-section-sub-heading class="not-typeset" id="principles">Principles</spartan-section-sub-heading>
 				<p>
-					We read a lot about type: scale ratios, tracking, kerning, optical sizing, measure, leading, the space above
-					and below every element. We tried exposing all of it, and it was too much. Nobody wants to set a dozen
+					There is a lot to get right in type: scale ratios, tracking, kerning, optical sizing, measure, leading, the
+					space above and below every element. Exposing all of it turned out to be too much. Nobody wants to set a dozen
 					variables to make markdown look right.
 				</p>
 				<p>
-					So we sat down and condensed everything into three controls: size, leading, and flow. Everything else, heading
-					sizes, list indents, the gap under a heading, the space around a rule, derives from them. Three controls. We
-					called it rhythm.
+					shadcn/typeset condensed it all into three controls: size, leading, and flow. Everything else, heading sizes,
+					list indents, the gap under a heading, the space around a rule, derives from them. Three controls. They called
+					it rhythm.
 				</p>
 
 				<spartan-section-sub-heading class="not-typeset" id="features">Features</spartan-section-sub-heading>

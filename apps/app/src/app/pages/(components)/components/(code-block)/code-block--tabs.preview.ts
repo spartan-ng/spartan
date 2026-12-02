@@ -8,57 +8,57 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="w-full max-w-md">
-			<hlm-tabs tab="route" class="w-full">
+			<hlm-tabs tab="service" class="w-full">
 				<hlm-tabs-list aria-label="Files" class="mb-2">
-					<button hlmTabsTrigger="route">route.ts</button>
-					<button hlmTabsTrigger="chat">chat.tsx</button>
-					<button hlmTabsTrigger="env">.env.local</button>
+					<button hlmTabsTrigger="service">chat.service.ts</button>
+					<button hlmTabsTrigger="component">chat.component.ts</button>
+					<button hlmTabsTrigger="template">chat.component.html</button>
 				</hlm-tabs-list>
 
-				<div hlmTabsContent="route">
+				<div hlmTabsContent="service">
 					<hlm-code-block>
 						<hlm-code-block-header>
-							<hlm-code-block-title>app/api/chat/route.ts</hlm-code-block-title>
+							<hlm-code-block-title>app/chat/chat.service.ts</hlm-code-block-title>
 							<hlm-code-block-actions>
-								<button hlmCodeBlockCopyButton [value]="_route"></button>
+								<button hlmCodeBlockCopyButton [value]="_service"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
 						<pre hlmCodeBlockContent>
-							@for (line of _routeLines(); track $index) {
-						<span hlmCodeBlockLine [html]="line"></span>
-					}
+							@for (line of _serviceLines(); track $index) {
+								<span hlmCodeBlockLine [html]="line"></span>
+							}
 						</pre>
 					</hlm-code-block>
 				</div>
 
-				<div hlmTabsContent="chat">
+				<div hlmTabsContent="component">
 					<hlm-code-block>
 						<hlm-code-block-header>
-							<hlm-code-block-title>app/chat/chat.tsx</hlm-code-block-title>
+							<hlm-code-block-title>app/chat/chat.component.ts</hlm-code-block-title>
 							<hlm-code-block-actions>
-								<button hlmCodeBlockCopyButton [value]="_chat"></button>
+								<button hlmCodeBlockCopyButton [value]="_component"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
-						<pre hlmCodeBlockContent wrap>
-							@for (line of _chatLines(); track $index) {
-						<span hlmCodeBlockLine [html]="line"></span>
-					}
+						<pre hlmCodeBlockContent>
+							@for (line of _componentLines(); track $index) {
+								<span hlmCodeBlockLine [html]="line"></span>
+							}
 						</pre>
 					</hlm-code-block>
 				</div>
 
-				<div hlmTabsContent="env">
+				<div hlmTabsContent="template">
 					<hlm-code-block>
 						<hlm-code-block-header>
-							<hlm-code-block-title>.env.local</hlm-code-block-title>
+							<hlm-code-block-title>app/chat/chat.component.html</hlm-code-block-title>
 							<hlm-code-block-actions>
-								<button hlmCodeBlockCopyButton [value]="_env"></button>
+								<button hlmCodeBlockCopyButton [value]="_template"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
 						<pre hlmCodeBlockContent>
-							@for (line of _envLines(); track $index) {
-						<span hlmCodeBlockLine [html]="line"></span>
-					}
+							@for (line of _templateLines(); track $index) {
+								<span hlmCodeBlockLine [html]="line"></span>
+							}
 						</pre>
 					</hlm-code-block>
 				</div>
@@ -67,46 +67,84 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 	`,
 })
 export class CodeBlockTabs {
-	protected readonly _route = `import { streamText } from 'ai';
+	protected readonly _service = `import { Injectable, signal } from '@angular/core';
 
-export async function POST(request: Request) {
-	const { messages } = await request.json();
+export type Message = { role: 'user' | 'assistant'; text: string };
 
-	const result = streamText({
-		model: 'anthropic/claude-sonnet-4.5',
-		messages,
-	});
+@Injectable({ providedIn: 'root' })
+export class ChatService {
+	readonly messages = signal<Message[]>([]);
 
-	return result.toUIMessageStreamResponse();
+	async send(text: string): Promise<void> {
+		this.messages.update((messages) => [...messages, { role: 'user', text }]);
+
+		const response = await fetch('/api/chat', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ prompt: text }),
+		});
+
+		if (!response.body) return;
+
+		const reader = response.body.getReader();
+		const decoder = new TextDecoder();
+		let reply = '';
+
+		this.messages.update((messages) => [...messages, { role: 'assistant', text: '' }]);
+
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+
+			reply += decoder.decode(value, { stream: true });
+			this.messages.update((messages) => [...messages.slice(0, -1), { role: 'assistant', text: reply }]);
+		}
+	}
 }`;
 
-	protected readonly _chat = `import { useChat } from '@ai-sdk/react';
+	protected readonly _component = `import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ChatService } from './chat.service';
 
-export function Chat() {
-	const { messages, sendMessage, status } = useChat();
+@Component({
+	selector: 'app-chat',
+	imports: [FormsModule],
+	templateUrl: './chat.component.html',
+	changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChatComponent {
+	protected readonly _chat = inject(ChatService);
+	protected readonly _draft = signal('');
 
-	return (
-		<form onSubmit={(event) => {
-			event.preventDefault();
-			sendMessage({ text: input });
-		}}>
-			<button disabled={status !== 'ready'}>Send</button>
-		</form>
-	);
+	protected _send(event: Event): void {
+		event.preventDefault();
+		const text = this._draft().trim();
+		if (!text) return;
+
+		this._draft.set('');
+		void this._chat.send(text);
+	}
 }`;
 
-	protected readonly _env = `AI_GATEWAY_API_KEY=your-api-key`;
+	protected readonly _template = `@for (message of _chat.messages(); track $index) {
+	<p>{{ message.text }}</p>
+}
 
-	protected readonly _routeLines = injectHighlightedCode(
-		() => this._route,
+<form (submit)="_send($event)">
+	<input name="draft" [ngModel]="_draft()" (ngModelChange)="_draft.set($event)" />
+	<button type="submit">Send</button>
+</form>`;
+
+	protected readonly _serviceLines = injectHighlightedCode(
+		() => this._service,
 		() => 'typescript',
 	);
-	protected readonly _chatLines = injectHighlightedCode(
-		() => this._chat,
-		() => 'tsx',
+	protected readonly _componentLines = injectHighlightedCode(
+		() => this._component,
+		() => 'typescript',
 	);
-	protected readonly _envLines = injectHighlightedCode(
-		() => this._env,
-		() => 'bash',
+	protected readonly _templateLines = injectHighlightedCode(
+		() => this._template,
+		() => 'html',
 	);
 }

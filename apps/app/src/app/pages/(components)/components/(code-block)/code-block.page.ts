@@ -19,6 +19,7 @@ import { Tabs } from '../../../../shared/layout/tabs';
 import { TabsCli } from '../../../../shared/layout/tabs-cli';
 import { metaWith } from '../../../../shared/meta/meta.util';
 import { CodeBlockActions } from './code-block--actions.preview';
+import { CodeBlockAnsi } from './code-block--ansi.preview';
 import { CodeBlockBasic } from './code-block--basic.preview';
 import { CodeBlockDestructive } from './code-block--destructive.preview';
 import { CodeBlockDiff } from './code-block--diff.preview';
@@ -26,12 +27,15 @@ import { CodeBlockFloatingActions } from './code-block--floating-actions.preview
 import { CodeBlockHeader } from './code-block--header.preview';
 import { CodeBlockHeight } from './code-block--height.preview';
 import { CodeBlockHighlightedLines } from './code-block--highlighted-lines.preview';
+import { CodeBlockLanguages } from './code-block--languages.preview';
 import { CodeBlockLineNumbers } from './code-block--line-numbers.preview';
 import { CodeBlockMessage } from './code-block--message.preview';
 import { CodeBlockRtlPreview } from './code-block--rtl.example';
 import { CodeBlockShowMore } from './code-block--show-more.preview';
 import { CodeBlockSize } from './code-block--size.preview';
 import { CodeBlockStartLine } from './code-block--start-line.preview';
+import { CodeBlockStreaming } from './code-block--streaming.preview';
+import { CodeBlockSyntaxHighlighting } from './code-block--syntax-highlighting.preview';
 import { CodeBlockTabs } from './code-block--tabs.preview';
 import { CodeBlockTrace } from './code-block--trace.preview';
 import { CodeBlockTypeset } from './code-block--typeset.preview';
@@ -82,6 +86,10 @@ export const routeMeta: RouteMeta = {
 		CodeBlockTabs,
 		CodeBlockMessage,
 		CodeBlockTypeset,
+		CodeBlockSyntaxHighlighting,
+		CodeBlockLanguages,
+		CodeBlockAnsi,
+		CodeBlockStreaming,
 		CodeBlockRtlPreview,
 	],
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -349,6 +357,99 @@ export const routeMeta: RouteMeta = {
 				<spartan-code secondTab [code]="_rtlCode()" />
 			</spartan-tabs>
 
+			<spartan-section-sub-heading id="syntax-highlighting">Syntax Highlighting</spartan-section-sub-heading>
+			<p class="${hlmP}">
+				<code class="${hlmCode}">injectHighlightedCode</code>
+				highlights with
+				<a class="underline" href="https://shiki.style" target="_blank" rel="noreferrer">Shiki</a>
+				and returns one HTML string per line. Render each line with
+				<code class="${hlmCode}">hlmCodeBlockLine [html]="line"</code>
+				.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-code-block-syntax-highlighting />
+				</div>
+				<spartan-code secondTab [code]="_syntaxHighlightingCode()" />
+			</spartan-tabs>
+			<spartan-code class="mt-4" [code]="_syntaxHighlightingUsage" />
+
+			<h3 id="languages" spartanH4>Languages</h3>
+			<p class="${hlmP} mb-2">
+				Each language loads the first time it is used. Edit the list in
+				<code class="${hlmCode}">libs/helm/code-block/src/lib/highlighter.ts</code>
+				. A language that is not in the list renders as plain text.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-code-block-languages />
+				</div>
+				<spartan-code secondTab [code]="_languagesCode()" />
+			</spartan-tabs>
+
+			<h3 id="terminal-output" spartanH4>Terminal Output</h3>
+			<p class="${hlmP} mb-2">
+				Pass
+				<code class="${hlmCode}">"ansi"</code>
+				as the language to render the colors in terminal output. Without it, escape codes show as text.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-code-block-ansi />
+				</div>
+				<spartan-code secondTab [code]="_ansiCode()" />
+			</spartan-tabs>
+
+			<h3 id="server-rendering" spartanH4>Server Rendering</h3>
+			<p class="${hlmP} mb-2">
+				<code class="${hlmCode}">highlightCode</code>
+				is async and works during server rendering, so Shiki stays out of the client bundle until a block needs it.
+			</p>
+			<spartan-code [code]="_serverRenderingUsage" />
+
+			<h3 id="streaming" spartanH4>Streaming</h3>
+			<p class="${hlmP} mb-2">
+				Pass getters or signals as the code and the language. The lines follow the code as it grows, so the block
+				updates while a response streams in.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-code-block-streaming />
+				</div>
+				<spartan-code secondTab [code]="_streamingCode()" />
+			</spartan-tabs>
+
+			<h3 id="inject-highlighted-code" spartanH4>injectHighlightedCode</h3>
+			<p class="${hlmP} mb-2">
+				Call it in an injection context. It returns a
+				<code class="${hlmCode}">Signal&lt;SafeHtml[]&gt;</code>
+				with one entry per line. It returns plain lines while the highlighter loads, and for a language that is not
+				registered.
+			</p>
+			<div class="overflow-x-auto">
+				<table class="w-full text-sm">
+					<thead class="border-b text-left">
+						<tr>
+							<th class="text-muted-foreground py-2 pe-4 font-medium">Argument</th>
+							<th class="text-muted-foreground py-2 pe-4 font-medium">Type</th>
+							<th class="text-muted-foreground py-2 font-medium">Description</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr class="border-b">
+							<td class="py-2 pe-4"><code class="${hlmCode}">code</code></td>
+							<td class="py-2 pe-4"><code class="${hlmCode}">() =&gt; string | null | undefined</code></td>
+							<td class="py-2">The code to highlight, as a getter or signal.</td>
+						</tr>
+						<tr>
+							<td class="py-2 pe-4"><code class="${hlmCode}">language</code></td>
+							<td class="py-2 pe-4"><code class="${hlmCode}">() =&gt; string | null | undefined</code></td>
+							<td class="py-2">A language or alias from the highlighter list, or "ansi".</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+
 			<spartan-section-sub-heading id="accessibility">Accessibility</spartan-section-sub-heading>
 			<ul class="my-6 ml-6 list-disc">
 				<li class="mt-2">
@@ -427,8 +528,27 @@ export default class CodeBlockPage {
 	protected readonly _messageCode = computed(() => this._snippets()['message']);
 	protected readonly _typesetCode = computed(() => this._snippets()['typeset']);
 	protected readonly _rtlCode = computed(() => this._snippets()['rtl']);
+	protected readonly _syntaxHighlightingCode = computed(() => this._snippets()['syntaxHighlighting']);
+	protected readonly _languagesCode = computed(() => this._snippets()['languages']);
+	protected readonly _ansiCode = computed(() => this._snippets()['ansi']);
+	protected readonly _streamingCode = computed(() => this._snippets()['streaming']);
 	protected readonly _imports = defaultImports;
 	protected readonly _codeSkeleton = defaultSkeleton;
+
+	protected readonly _syntaxHighlightingUsage = `const code = \`{ "temperature": 18 }\`;
+const lines = injectHighlightedCode(() => code, () => 'json');
+
+<pre hlmCodeBlockContent lineNumbers>
+  @for (line of lines(); track $index) {
+    <span hlmCodeBlockLine [html]="line"></span>
+  }
+</pre>`;
+
+	protected readonly _serverRenderingUsage = `import { highlightCode } from '@spartan-ng/helm/code-block';
+
+// injectHighlightedCode already runs during SSR. Use highlightCode outside a component,
+// for example in a route resolver or a build script.
+const lines = await highlightCode(code, 'tsx');`;
 
 	protected readonly _composition = `hlmCodeBlock
 ├── hlmCodeBlockHeader

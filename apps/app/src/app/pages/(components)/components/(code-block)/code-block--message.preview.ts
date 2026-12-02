@@ -13,24 +13,24 @@ import { HlmMessageImports } from '@spartan-ng/helm/message';
 				<div hlmBubble variant="muted">
 					<div hlmBubbleContent class="flex flex-col gap-3">
 						<p>How do I stream a response?</p>
-						<p>Create a route handler that returns the stream:</p>
+						<p>Create a service that reads the stream and appends each chunk:</p>
 						<hlm-code-block>
 							<hlm-code-block-header>
-								<hlm-code-block-title>app/api/chat/route.ts</hlm-code-block-title>
+								<hlm-code-block-title>app/chat/chat.service.ts</hlm-code-block-title>
 								<hlm-code-block-actions>
 									<button hlmCodeBlockCopyButton [value]="_code"></button>
 								</hlm-code-block-actions>
 							</hlm-code-block-header>
 							<pre hlmCodeBlockContent>
 								@for (line of _lines(); track $index) {
-						<span hlmCodeBlockLine [html]="line"></span>
-					}
+									<span hlmCodeBlockLine [html]="line"></span>
+								}
 							</pre>
 						</hlm-code-block>
 						<p>
-							The client reads it with
-							<code>useChat</code>
-							.
+							The template renders the reply from the
+							<code>reply</code>
+							signal while it is written.
 						</p>
 					</div>
 				</div>
@@ -39,17 +39,30 @@ import { HlmMessageImports } from '@spartan-ng/helm/message';
 	`,
 })
 export class CodeBlockMessage {
-	protected readonly _code = `import { streamText } from 'ai';
+	protected readonly _code = `import { Injectable, signal } from '@angular/core';
 
-export async function POST(request: Request) {
-	const { messages } = await request.json();
+@Injectable({ providedIn: 'root' })
+export class ChatService {
+	readonly reply = signal('');
 
-	const result = streamText({
-		model: 'anthropic/claude-sonnet-4.5',
-		messages,
-	});
+	async stream(prompt: string): Promise<void> {
+		const response = await fetch('/api/chat', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ prompt }),
+		});
 
-	return result.toUIMessageStreamResponse();
+		if (!response.body) return;
+
+		const reader = response.body.getReader();
+		const decoder = new TextDecoder();
+
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			this.reply.update((reply) => reply + decoder.decode(value, { stream: true }));
+		}
+	}
 }`;
 
 	protected readonly _lines = injectHighlightedCode(

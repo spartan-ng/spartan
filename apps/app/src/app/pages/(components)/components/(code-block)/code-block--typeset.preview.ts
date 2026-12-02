@@ -9,13 +9,13 @@ import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/cod
 		<div class="typeset w-full max-w-md">
 			<h3>Stream a response</h3>
 			<p>
-				Create a route handler that calls
-				<code>streamText</code>
-				and returns the stream to the client.
+				Create a service that reads the stream from
+				<code>/api/chat</code>
+				and appends each chunk to a signal.
 			</p>
 			<hlm-code-block>
 				<hlm-code-block-header>
-					<hlm-code-block-title>app/api/chat/route.ts</hlm-code-block-title>
+					<hlm-code-block-title>app/chat/chat.service.ts</hlm-code-block-title>
 					<hlm-code-block-actions>
 						<button hlmCodeBlockCopyButton [value]="_code"></button>
 					</hlm-code-block-actions>
@@ -27,25 +27,38 @@ import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/cod
 				</pre>
 			</hlm-code-block>
 			<p>
-				The
-				<code>useChat</code>
-				hook reads the stream on the client and renders the answer while it is written.
+				The template renders the
+				<code>reply</code>
+				signal while the answer is written.
 			</p>
 		</div>
 	`,
 })
 export class CodeBlockTypeset {
-	protected readonly _code = `import { streamText } from 'ai';
+	protected readonly _code = `import { Injectable, signal } from '@angular/core';
 
-export async function POST(request: Request) {
-	const { messages } = await request.json();
+@Injectable({ providedIn: 'root' })
+export class ChatService {
+	readonly reply = signal('');
 
-	const result = streamText({
-		model: 'anthropic/claude-sonnet-4.5',
-		messages,
-	});
+	async stream(prompt: string): Promise<void> {
+		const response = await fetch('/api/chat', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ prompt }),
+		});
 
-	return result.toUIMessageStreamResponse();
+		if (!response.body) return;
+
+		const reader = response.body.getReader();
+		const decoder = new TextDecoder();
+
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			this.reply.update((reply) => reply + decoder.decode(value, { stream: true }));
+		}
+	}
 }`;
 
 	protected readonly _lines = injectHighlightedCode(

@@ -121,11 +121,10 @@ describe('HlmAlertDialogDrag', () => {
 		expect(fixture.componentInstance.moves).toEqual([{ x: 20, y: 16 }]);
 	});
 
-	it('keeps the header slot and marks the handle with its own attribute and the move cursor', async () => {
+	it('keeps the header slot and gives the handle the move cursor', async () => {
 		await open();
 
 		expect(handle().getAttribute('data-slot')).toBe('alert-dialog-header');
-		expect(handle().hasAttribute('data-drag-handle')).toBe(true);
 		expect(handle().classList).toContain('cursor-move');
 		expect(handle().classList).toContain('select-none');
 		expect(handle().classList).toContain('touch-none');

@@ -6,7 +6,6 @@ import { classes } from '<%- importAlias %>/utils';
 	selector: '[hlmAlertDialogDragHandle]',
 	exportAs: 'hlmAlertDialogDragHandle',
 	hostDirectives: [BrnDialogDragHandle],
-	host: { 'data-drag-handle': '' },
 })
 export class HlmAlertDialogDragHandle {
 	constructor() {

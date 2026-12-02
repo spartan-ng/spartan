@@ -1,6 +1,6 @@
 type Box = { left: number; top: number; right: number; bottom: number };
 
-const HANDLE = '[data-drag-handle]';
+const HANDLE = '[data-slot="dialog-header"]';
 
 const paneBox = (): Cypress.Chainable<Box> =>
 	cy.get('.cdk-overlay-pane').then(($pane) => {

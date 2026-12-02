@@ -6,7 +6,6 @@ import { classes } from '@spartan-ng/helm/utils';
 	selector: '[hlmDialogDragHandle]',
 	exportAs: 'hlmDialogDragHandle',
 	hostDirectives: [BrnDialogDragHandle],
-	host: { 'data-drag-handle': '' },
 })
 export class HlmDialogDragHandle {
 	constructor() {

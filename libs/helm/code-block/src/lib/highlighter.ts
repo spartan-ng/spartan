@@ -1,5 +1,8 @@
 import { createHighlighterCore, type GrammarState, type HighlighterCore } from 'shiki/core';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import { escapeHtml, normalizeCode } from './code-block-utils';
+
+export { escapeHtml, normalizeCode } from './code-block-utils';
 
 /**
  * Languages are registered here, not bundled. Each entry is a dynamic import, so a language
@@ -48,15 +51,6 @@ function getHighlighter(): Promise<HighlighterCore> {
 	});
 
 	return highlighter;
-}
-
-export function escapeHtml(value: string): string {
-	return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/** Drops one trailing newline; it would otherwise render as an extra empty line. */
-export function normalizeCode(code: string): string {
-	return code.endsWith('\n') ? code.slice(0, -1) : code;
 }
 
 function renderToken(token: { content: string; htmlStyle?: Record<string, string | number> }): string {

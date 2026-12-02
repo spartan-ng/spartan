@@ -1,6 +1,6 @@
 import { computed, inject, resource, type Signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { escapeHtml, loadHighlighter, normalizeCode } from './highlighter';
+import { escapeHtml, normalizeCode } from './code-block-utils';
 
 /**
  * Highlights code with Shiki and returns one HTML string per line.
@@ -27,7 +27,12 @@ export function injectHighlightedCode(
 	// instead of once per code change.
 	const highlighter = resource({
 		params: () => language() ?? undefined,
-		loader: ({ params }) => loadHighlighter(params),
+		// Imported lazily so importing the hook (for example through `HlmCodeBlockContent`)
+		// does not pull Shiki into the chunk used by plain code blocks.
+		loader: async ({ params }) => {
+			const { loadHighlighter } = await import('./highlighter');
+			return loadHighlighter(params);
+		},
 	});
 
 	return computed(() => {

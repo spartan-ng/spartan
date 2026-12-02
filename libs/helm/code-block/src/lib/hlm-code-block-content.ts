@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { classes } from '@spartan-ng/helm/utils';
 import { HlmCodeBlockLine } from './hlm-code-block-line';
+import { injectHighlightedCode } from './inject-highlighted-code';
 
 @Component({
 	// eslint-disable-next-line @angular-eslint/component-selector
@@ -31,7 +32,11 @@ import { HlmCodeBlockLine } from './hlm-code-block-line';
 			data-slot="code-block-code"
 			class="spartan-code-block-code grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
 		>
-			@if (_lines(); as lines) {
+			@if (_language() && _hasCode() && _highlighted(); as lines) {
+				@for (line of lines; track $index) {
+					<span hlmCodeBlockLine [html]="line"></span>
+				}
+			} @else if (_lines(); as lines) {
 				@for (line of lines; track $index) {
 					<span hlmCodeBlockLine>{{ line }}</span>
 				}
@@ -56,12 +61,26 @@ export class HlmCodeBlockContent {
 	/** When set, the code is rendered line by line instead of projecting `<ng-content />`. */
 	public readonly code = input<string>();
 
+	/**
+	 * Highlights the code with Shiki when the language is registered, for example `tsx` or
+	 * `bash`. Requires `shiki` to be installed; without it, or while the highlighter loads,
+	 * the code renders as plain text.
+	 */
+	public readonly language = input<string>();
+
 	protected readonly _code = computed(() => {
 		const code = this.code();
 		return typeof code === 'string' ? code : null;
 	});
 
 	protected readonly _hasCode = computed(() => this._code() !== null);
+
+	protected readonly _language = computed(() => this.language() ?? null);
+
+	protected readonly _highlighted = injectHighlightedCode(
+		() => this._code(),
+		() => this._language(),
+	);
 
 	protected readonly _lines = computed(() => {
 		const code = this._code();

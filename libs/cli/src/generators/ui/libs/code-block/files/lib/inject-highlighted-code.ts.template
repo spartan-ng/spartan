@@ -1,6 +1,6 @@
 import { computed, inject, resource, type Signal } from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
-import { escapeHtml, highlightCode, normalizeCode } from './highlighter';
+import { escapeHtml, loadHighlighter, normalizeCode } from './highlighter';
 
 /**
  * Highlights code with Shiki and returns one HTML string per line.
@@ -23,27 +23,26 @@ export function injectHighlightedCode(
 ): Signal<SafeHtml[]> {
 	const sanitizer = inject(DomSanitizer);
 
-	const highlighted = resource({
-		params: () => {
-			const value = code();
-			const lang = language();
-			return value != null && lang ? { code: value, language: lang } : undefined;
-		},
-		// The language is loaded once and cached by Shiki; the whole block is re-tokenized
-		// whenever the code or language changes.
-		loader: ({ params }) => highlightCode(params.code, params.language),
+	// The language is the only async part, and Shiki caches it, so this loads once per language
+	// instead of once per code change.
+	const highlighter = resource({
+		params: () => language() ?? undefined,
+		loader: ({ params }) => loadHighlighter(params),
 	});
 
 	return computed(() => {
 		const value = code();
 		if (value == null) return [];
 
-		const lines = highlighted.value();
-		if (lines) return lines.map((line) => sanitizer.bypassSecurityTrustHtml(line));
+		const codeValue = normalizeCode(value);
+		const instance = highlighter.value();
 
 		// Plain fallback while Shiki loads, or for a language that is not registered.
-		return normalizeCode(value)
-			.split('\n')
-			.map((line) => sanitizer.bypassSecurityTrustHtml(escapeHtml(line)));
+		if (!instance) {
+			return codeValue.split('\n').map((line) => sanitizer.bypassSecurityTrustHtml(escapeHtml(line)));
+		}
+
+		// Tokenizing is synchronous, so streaming code only costs a re-tokenize, not a reload.
+		return instance.highlight(codeValue).lines.map((line) => sanitizer.bypassSecurityTrustHtml(line));
 	});
 }

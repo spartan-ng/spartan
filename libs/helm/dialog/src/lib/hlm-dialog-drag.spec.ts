@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrnDialogDrag, type BrnDialogDragBoundary, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { render, waitFor } from '@testing-library/angular';
 import { HlmDialog } from './hlm-dialog';
 import { HlmDialogContent } from './hlm-dialog-content';
@@ -27,6 +28,7 @@ import { HlmDialogService } from './hlm-dialog.service';
 			<hlm-dialog-content
 				*hlmDialogPortal="let ctx"
 				hlmDialogDrag
+				#drag="brnDialogDrag"
 				[hlmDialogDragDisabled]="disabled()"
 				(moved)="moves.push($event)"
 				style="width: 240px"
@@ -35,6 +37,7 @@ import { HlmDialogService } from './hlm-dialog.service';
 					<h3 hlmDialogTitle>Edit profile</h3>
 				</hlm-dialog-header>
 				<input data-testid="field" />
+				<button data-testid="reset" (click)="drag.reset()">Reset</button>
 			</hlm-dialog-content>
 		</hlm-dialog>
 	`,
@@ -102,9 +105,38 @@ class PlainDialogHost {}
 		</hlm-dialog-header>
 		<input data-testid="field" />
 		<button hlmDialogMoveButton data-testid="move">Move</button>
+		<button data-testid="reset" (click)="drag.reset()">Reset</button>
 	`,
 })
-class DraggableServiceContent {}
+class DraggableServiceContent {
+	protected readonly drag = inject(BrnDialogDrag);
+}
+
+/** A service dialog that sets the drag's inputs: the directive sits on an element of its template. */
+@Component({
+	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDrag, HlmDialogDragHandle, HlmDialogMoveButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div
+			hlmDialogDrag
+			[boundary]="context.boundary"
+			[keyboardStep]="context.step"
+			[hlmDialogDragDisabled]="context.disabled"
+		>
+			<hlm-dialog-header hlmDialogDragHandle data-testid="handle">
+				<h3 hlmDialogTitle>With inputs</h3>
+			</hlm-dialog-header>
+			<button hlmDialogMoveButton data-testid="move">Move</button>
+		</div>
+	`,
+})
+class ServiceContentWithInputs {
+	protected readonly context = injectBrnDialogContext<{
+		boundary: BrnDialogDragBoundary;
+		step: number;
+		disabled: boolean;
+	}>();
+}
 
 @Component({
 	imports: [HlmDialogHeader, HlmDialogTitle, HlmDialogDragHandle, HlmDialogMoveButton],
@@ -215,6 +247,76 @@ describe('HlmDialogDrag', () => {
 		button.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
 		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(10, 0);
 		ref.forceClose();
+	});
+
+	it('reaches reset() through #drag="brnDialogDrag" on the element with hlmDialogDrag', async () => {
+		await render(DraggableDialogHost);
+		await settle();
+		const centred = pane().getBoundingClientRect();
+		drag(handle(), 20, 15);
+		await nextFrame();
+		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(20, 0);
+
+		document.querySelector<HTMLButtonElement>('[data-testid="reset"]')!.click();
+
+		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
+	});
+
+	it('reaches reset() through inject(BrnDialogDrag) in a component opened through the service', async () => {
+		await render('', {});
+		const ref = TestBed.inject(HlmDialogService).open(DraggableServiceContent);
+		await settle();
+		const centred = pane().getBoundingClientRect();
+		drag(handle(), 20, 15);
+		await nextFrame();
+		expect(pane().getBoundingClientRect().left - centred.left).toBeCloseTo(20, 0);
+
+		document.querySelector<HTMLButtonElement>('[data-testid="reset"]')!.click();
+
+		expect(pane().getBoundingClientRect().left).toBeCloseTo(centred.left, 0);
+		ref.forceClose();
+	});
+
+	it('takes the inputs of hlmDialogDrag on an element of a service dialog template', async () => {
+		await render('', {});
+		const service = TestBed.inject(HlmDialogService);
+		const open = async (context: { boundary: BrnDialogDragBoundary; step: number; disabled: boolean }) => {
+			const ref = service.open(ServiceContentWithInputs, { context });
+			await settle();
+			return ref;
+		};
+		const close = async (ref: { forceClose(): void }) => {
+			ref.forceClose();
+			await waitFor(() => expect(document.querySelector('[data-testid="handle"]')).toBeNull());
+		};
+		const move = () => document.querySelector<HTMLButtonElement>('[data-testid="move"]')!;
+
+		// keyboardStep
+		let ref = await open({ boundary: 'viewport', step: 3, disabled: false });
+		const centred = pane().getBoundingClientRect();
+		move().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+		expect(pane().getBoundingClientRect().top - centred.top).toBeCloseTo(3, 0);
+		await close(ref);
+
+		// boundary
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:400px';
+		document.body.appendChild(area);
+		ref = await open({ boundary: area, step: 10, disabled: false });
+		drag(handle(), 5000, 5000);
+		await waitFor(() => {
+			expect(pane().getBoundingClientRect().right).toBeCloseTo(500, 0);
+			expect(pane().getBoundingClientRect().bottom).toBeCloseTo(400, 0);
+		});
+		await close(ref);
+		area.remove();
+
+		// the disabled input
+		ref = await open({ boundary: 'viewport', step: 10, disabled: true });
+		expect(move().getAttribute('aria-disabled')).toBe('true');
+		expect(handle().hasAttribute('data-disabled')).toBe(true);
+		await close(ref);
 	});
 
 	it('styles the component of a service dialog with data-moving through the host directive', async () => {

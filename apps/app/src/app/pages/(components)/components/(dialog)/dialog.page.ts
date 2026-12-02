@@ -174,7 +174,11 @@ export const routeMeta: RouteMeta = {
 				times as far, Home centres it, and Escape still closes the dialog. While moving is turned off the button stays,
 				marked disabled, and only
 				<code class="${hlmCode}">reset()</code>
-				centres the dialog.
+				centres the dialog. To call it from the template, export the directive with
+				<code class="${hlmCode}">#drag="brnDialogDrag"</code>
+				on the element that carries
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				.
 			</p>
 			<p class="${hlmP} mb-6">
 				To move a dialog opened through
@@ -185,7 +189,20 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">hlmDialogDragHandle</code>
 				on its header and, for the keyboard, a button with
 				<code class="${hlmCode}">hlmDialogMoveButton</code>
-				in its template.
+				in its template. The component reaches
+				<code class="${hlmCode}">reset()</code>
+				with
+				<code class="${hlmCode}">inject(BrnDialogDrag)</code>
+				. To set
+				<code class="${hlmCode}">hlmDialogDragDisabled</code>
+				,
+				<code class="${hlmCode}">boundary</code>
+				or
+				<code class="${hlmCode}">keyboardStep</code>
+				, put
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				with its inputs on an element of the component's template that holds the handle and the move button, instead of
+				the host directive.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

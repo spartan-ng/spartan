@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
+import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/code-block';
 import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 
 @Component({
@@ -11,7 +11,7 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 			<hlm-tabs tab="route" class="w-full">
 				<hlm-tabs-list aria-label="Files" class="mb-2">
 					<button hlmTabsTrigger="route">route.ts</button>
-					<button hlmTabsTrigger="chat">chat.ts</button>
+					<button hlmTabsTrigger="chat">chat.tsx</button>
 					<button hlmTabsTrigger="env">.env.local</button>
 				</hlm-tabs-list>
 
@@ -23,19 +23,27 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 								<button hlmCodeBlockCopyButton [value]="_route"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
-						<pre hlmCodeBlockContent [code]="_route"></pre>
+						<pre hlmCodeBlockContent>
+							@for (line of _routeLines(); track $index) {
+						<span hlmCodeBlockLine [html]="line"></span>
+					}
+						</pre>
 					</hlm-code-block>
 				</div>
 
 				<div hlmTabsContent="chat">
 					<hlm-code-block>
 						<hlm-code-block-header>
-							<hlm-code-block-title>app/chat/chat.component.ts</hlm-code-block-title>
+							<hlm-code-block-title>app/chat/chat.tsx</hlm-code-block-title>
 							<hlm-code-block-actions>
 								<button hlmCodeBlockCopyButton [value]="_chat"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
-						<pre hlmCodeBlockContent [code]="_chat" wrap></pre>
+						<pre hlmCodeBlockContent wrap>
+							@for (line of _chatLines(); track $index) {
+						<span hlmCodeBlockLine [html]="line"></span>
+					}
+						</pre>
 					</hlm-code-block>
 				</div>
 
@@ -47,7 +55,11 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 								<button hlmCodeBlockCopyButton [value]="_env"></button>
 							</hlm-code-block-actions>
 						</hlm-code-block-header>
-						<pre hlmCodeBlockContent [code]="_env"></pre>
+						<pre hlmCodeBlockContent>
+							@for (line of _envLines(); track $index) {
+						<span hlmCodeBlockLine [html]="line"></span>
+					}
+						</pre>
 					</hlm-code-block>
 				</div>
 			</hlm-tabs>
@@ -84,4 +96,17 @@ export function Chat() {
 }`;
 
 	protected readonly _env = `AI_GATEWAY_API_KEY=your-api-key`;
+
+	protected readonly _routeLines = injectHighlightedCode(
+		() => this._route,
+		() => 'typescript',
+	);
+	protected readonly _chatLines = injectHighlightedCode(
+		() => this._chat,
+		() => 'tsx',
+	);
+	protected readonly _envLines = injectHighlightedCode(
+		() => this._env,
+		() => 'bash',
+	);
 }

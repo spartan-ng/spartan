@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { SafeHtml } from '@angular/platform-browser';
 import { classes } from '<%- importAlias %>/utils';
 import { cva, VariantProps } from 'class-variance-authority';
 
@@ -29,12 +30,21 @@ type CodeBlockLineVariants = VariantProps<typeof codeBlockLineVariants>;
 	host: { 'data-slot': 'code-block-line', '[attr.data-variant]': 'variant()' },
 	template: `
 		<span data-slot="code-block-line-content" class="min-w-0">
-			<ng-content />
+			@if (_html(); as html) {
+				<span [innerHTML]="html"></span>
+			} @else {
+				<ng-content />
+			}
 		</span>
 	`,
 })
 export class HlmCodeBlockLine {
 	public readonly variant = input<CodeBlockLineVariants['variant']>('default');
+
+	/** Pre-highlighted markup for one line, as returned by `injectHighlightedCode`. */
+	public readonly html = input<string | SafeHtml | null>(null);
+
+	protected readonly _html = computed(() => this.html());
 
 	constructor() {
 		classes(() => codeBlockLineVariants({ variant: this.variant() }));

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
+import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/code-block';
 
 @Component({
 	selector: 'spartan-code-block-show-more',
@@ -18,9 +18,12 @@ import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
 				<pre
 					hlmCodeBlockContent
 					[id]="_contentId"
-					[code]="_code"
 					[class]="_expanded() ? 'scroll-fade-y max-h-96' : 'scroll-fade-y max-h-64 overflow-y-hidden'"
-				></pre>
+				>
+					@for (line of _lines(); track $index) {
+						<span hlmCodeBlockLine [html]="line"></span>
+					}
+				</pre>
 				<hlm-code-block-footer class="justify-center">
 					<button
 						hlmBtn
@@ -84,4 +87,9 @@ export class ChatComponent {
 		});
 	}
 }`;
+
+	protected readonly _lines = injectHighlightedCode(
+		() => this._code,
+		() => 'typescript',
+	);
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { HlmBubbleImports } from '@spartan-ng/helm/bubble';
-import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
+import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/code-block';
 import { HlmMessageImports } from '@spartan-ng/helm/message';
 
 @Component({
@@ -18,10 +18,14 @@ import { HlmMessageImports } from '@spartan-ng/helm/message';
 							<hlm-code-block-header>
 								<hlm-code-block-title>app/api/chat/route.ts</hlm-code-block-title>
 								<hlm-code-block-actions>
-									<button hlmCodeBlockCopyButton [value]="_route"></button>
+									<button hlmCodeBlockCopyButton [value]="_code"></button>
 								</hlm-code-block-actions>
 							</hlm-code-block-header>
-							<pre hlmCodeBlockContent [code]="_route"></pre>
+							<pre hlmCodeBlockContent>
+								@for (line of _lines(); track $index) {
+						<span hlmCodeBlockLine [html]="line"></span>
+					}
+							</pre>
 						</hlm-code-block>
 						<p>
 							The client reads it with
@@ -35,7 +39,7 @@ import { HlmMessageImports } from '@spartan-ng/helm/message';
 	`,
 })
 export class CodeBlockMessage {
-	protected readonly _route = `import { streamText } from 'ai';
+	protected readonly _code = `import { streamText } from 'ai';
 
 export async function POST(request: Request) {
 	const { messages } = await request.json();
@@ -47,4 +51,9 @@ export async function POST(request: Request) {
 
 	return result.toUIMessageStreamResponse();
 }`;
+
+	protected readonly _lines = injectHighlightedCode(
+		() => this._code,
+		() => 'typescript',
+	);
 }

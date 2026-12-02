@@ -147,6 +147,7 @@
 	"code-block": {
 		"name": "code-block",
 		"peerDependencies": {
+			"shiki": ">=4.0.0 <5.0.0",
 			"@angular/core": ">=21.0.0 <23.0.0",
 			"@angular/cdk": ">=21.0.0 <23.0.0",
 			"@ng-icons/core": ">=32.0.0 <34.0.0",

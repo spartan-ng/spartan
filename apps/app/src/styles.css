@@ -42,6 +42,16 @@
    The same file is served from /typeset.css for the builder to copy and for consumers to download. */
 @import './public/typeset.css' layer(components);
 
+/* Shiki emits `--shiki-light`/`--shiki-dark` on every token when it highlights with dual themes,
+   so the color is picked here instead of at highlight time. Keep this with the code block styles. */
+.spartan-code-block-code [style*='--shiki-light'] {
+	color: var(--shiki-light);
+}
+
+html.dark .spartan-code-block-code [style*='--shiki-dark'] {
+	color: var(--shiki-dark);
+}
+
 @custom-variant fixed (&:is(.layout-fixed *));
 
 @custom-variant logo-legacy (&:is(.logo-legacy *));

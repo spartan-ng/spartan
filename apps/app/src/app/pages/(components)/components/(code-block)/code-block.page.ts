@@ -106,6 +106,15 @@ export const routeMeta: RouteMeta = {
 				nxCode="npx nx g @spartan-ng/cli:ui code-block"
 				ngCode="ng g @spartan-ng/cli:ui code-block"
 			/>
+			<p class="${hlmP}">
+				Syntax highlighting is optional. Install
+				<a class="underline" href="https://shiki.style" target="_blank" rel="noreferrer">Shiki</a>
+				when you use
+				<code class="${hlmCode}">injectHighlightedCode</code>
+				:
+				<code class="${hlmCode}">pnpm add shiki</code>
+				. Blocks that only show plain output do not need it.
+			</p>
 
 			<spartan-section-sub-heading id="usage">Usage</spartan-section-sub-heading>
 			<div class="mt-4 space-y-4">

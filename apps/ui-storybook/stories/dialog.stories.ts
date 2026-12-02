@@ -92,6 +92,8 @@ export const Draggable: Story = {
 	}),
 };
 
+let nextMoveHintId = 0;
+
 @Component({
 	selector: 'draggable-dynamic-content',
 	imports: [HlmDialogImports, HlmButtonImports, HlmInput, HlmLabel],
@@ -108,8 +110,8 @@ export const Draggable: Story = {
 			<input hlmInput id="dynamic-name" value="Pedro Duarte" />
 		</div>
 		<hlm-dialog-footer>
-			<button hlmBtn variant="ghost" hlmDialogMoveButton aria-describedby="dynamic-move-hint">Move</button>
-			<span class="sr-only" id="dynamic-move-hint">Use the arrow keys to move the dialog. Home centres it.</span>
+			<button hlmBtn variant="ghost" hlmDialogMoveButton [attr.aria-describedby]="moveHintId">Move</button>
+			<span class="sr-only" [id]="moveHintId">Use the arrow keys to move the dialog. Home centres it.</span>
 			<button hlmBtn variant="outline" (click)="close()">Cancel</button>
 		</hlm-dialog-footer>
 	`,
@@ -119,6 +121,8 @@ export const Draggable: Story = {
 })
 class DraggableDynamicContent {
 	private readonly _dialogRef = inject(BrnDialogRef);
+	// The component can be open more than once: each instance gets its own id.
+	protected readonly moveHintId = `draggable-dynamic-move-hint-${nextMoveHintId++}`;
 
 	public close() {
 		this._dialogRef.close();

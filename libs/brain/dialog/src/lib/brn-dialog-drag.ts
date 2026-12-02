@@ -70,7 +70,10 @@ export class BrnDialogDrag {
 	/** Turns moving off without removing the directive. `reset()` still centres the dialog. */
 	public readonly brnDialogDragDisabled = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 
-	/** The area the dialog stays inside while it moves, on window resize and when its content grows. */
+	/**
+	 * The area the dialog stays inside while it moves, on window resize, when its content grows and when
+	 * the boundary element changes size.
+	 */
 	public readonly boundary = input<BrnDialogDragBoundary>('viewport');
 
 	/** Pixels per arrow key on the move button; Shift moves five times as far. */
@@ -91,6 +94,9 @@ export class BrnDialogDrag {
 	private readonly _handles = signal<readonly HTMLElement[]>([]);
 	/** Created on the pane after the first render, through CDK's public `DragDrop` service. */
 	private _dragRef: DragRef | null = null;
+	/** Watches the pane and the boundary element, while the dialog is open. */
+	private _resizeObserver: ResizeObserver | null = null;
+	private _observedBoundary: HTMLElement | null = null;
 	private readonly _dragDrop = inject(DragDrop);
 
 	constructor() {
@@ -134,12 +140,18 @@ export class BrnDialogDrag {
 			this._sync();
 
 			this._zone.runOutsideAngular(() => {
-				// The content grows or shrinks.
+				// The content grows or shrinks, or the boundary element changes size.
 				const contentResize = new Observable<void>((subscriber) => {
 					if (typeof ResizeObserver === 'undefined') return undefined;
 					const observer = new ResizeObserver(() => subscriber.next());
 					observer.observe(pane);
-					return () => observer.disconnect();
+					this._resizeObserver = observer;
+					this._observeBoundary();
+					return () => {
+						observer.disconnect();
+						this._resizeObserver = null;
+						this._observedBoundary = null;
+					};
 				});
 				// The window changes size. The debounce lets CDK's own check run first.
 				const windowResize = viewportRuler.change(10).pipe(debounceTime(0));
@@ -158,7 +170,10 @@ export class BrnDialogDrag {
 			this.brnDialogDragDisabled();
 			this._handles();
 			this.boundary();
-			untracked(() => this._sync());
+			untracked(() => {
+				this._sync();
+				this._observeBoundary();
+			});
 		});
 
 		// A dialog opened again during its exit keeps this content and this directive: start it centred
@@ -187,6 +202,17 @@ export class BrnDialogDrag {
 		dragRef.disabled = this.brnDialogDragDisabled() || handles.length === 0;
 		dragRef.withBoundaryElement(this._boundaryElement());
 		this._contain();
+	}
+
+	/** Observes the current boundary element (none for `'viewport'`) instead of the previous one. */
+	private _observeBoundary(): void {
+		const observer = this._resizeObserver;
+		if (!observer) return;
+		const boundary = this.boundary() === 'viewport' ? null : this._boundaryElement();
+		if (boundary === this._observedBoundary) return;
+		if (this._observedBoundary) observer.unobserve(this._observedBoundary);
+		if (boundary) observer.observe(boundary);
+		this._observedBoundary = boundary;
 	}
 
 	private _position(): BrnDialogDragPosition {

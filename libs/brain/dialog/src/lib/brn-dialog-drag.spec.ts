@@ -819,6 +819,63 @@ describe('BrnDialogDrag', () => {
 		expect(fixture.componentInstance.moves).toEqual([{ x: 40, y: 30 }]);
 	});
 
+	it('moves the pane back inside a boundary element that shrinks while the pane stands still', async () => {
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:400px';
+		document.body.appendChild(area);
+		const { fixture } = await openDraggable();
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
+		const pane = paneOf(byTestId('content'));
+		for (let i = 0; i < 10; i++) {
+			byTestId('move').dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }),
+			);
+		}
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(500, 0));
+
+		// No window resize: only the boundary element changes size.
+		area.style.width = '400px';
+
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(400, 0));
+		area.remove();
+	});
+
+	it('stops observing a boundary element once the boundary input moves to another one', async () => {
+		const observed = new Set<Element>();
+		const NativeResizeObserver = window.ResizeObserver;
+		class TrackingResizeObserver extends NativeResizeObserver {
+			public override observe(target: Element, options?: ResizeObserverOptions): void {
+				observed.add(target);
+				super.observe(target, options);
+			}
+			public override unobserve(target: Element): void {
+				observed.delete(target);
+				super.unobserve(target);
+			}
+		}
+		vi.stubGlobal('ResizeObserver', TrackingResizeObserver);
+		const first = document.createElement('div');
+		const second = document.createElement('div');
+		first.style.cssText = second.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:400px';
+		document.body.append(first, second);
+		const { fixture } = await openDraggable();
+
+		fixture.componentInstance.boundary.set(first);
+		fixture.detectChanges();
+		await waitFor(() => expect(observed.has(first)).toBe(true));
+		fixture.componentInstance.boundary.set(second);
+		fixture.detectChanges();
+		await waitFor(() => expect(observed.has(second)).toBe(true));
+		expect(observed.has(first)).toBe(false);
+
+		fixture.componentInstance.boundary.set('viewport');
+		fixture.detectChanges();
+		await waitFor(() => expect(observed.has(second)).toBe(false));
+		first.remove();
+		second.remove();
+	});
+
 	it('keeps the focus trap after a move: Tab wraps inside the dialog, and Escape still closes it', async () => {
 		await openDraggable();
 		drag(byTestId('title'), 40, 40);
@@ -1017,7 +1074,7 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().left).toBe(before.left);
 	});
 
-	it('releases its resize observer, its window subscription and its drag when the dialog closes', async () => {
+	it('releases its resize observers, its window subscription and its drag when the dialog closes', async () => {
 		// Which observer watched which element, and whether it was disconnected.
 		const observers = new Map<ResizeObserver, { targets: Element[]; disconnected: boolean }>();
 		const NativeResizeObserver = window.ResizeObserver;
@@ -1047,11 +1104,19 @@ describe('BrnDialogDrag', () => {
 		});
 		const dispose = vi.spyOn(DragRef.prototype, 'dispose');
 
+		const area = document.createElement('div');
+		area.style.cssText = 'position:fixed;left:0;top:0;width:500px;height:400px';
+		document.body.appendChild(area);
 		const { fixture } = await openDraggable();
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
 		const pane = paneOf(byTestId('content'));
 		const paneObservers = [...observers].filter(([, record]) => record.targets.includes(pane));
 		expect(paneObservers).toHaveLength(1);
-		expect(windowSubscriptions).toBe(2);
+		const boundaryObservers = [...observers].filter(([, record]) => record.targets.includes(area));
+		expect(boundaryObservers).toHaveLength(1);
+		// CDK's drag subscribes again for the new boundary element and releases the previous subscription.
+		expect(windowSubscriptions).toBe(3);
 		expect(dispose).not.toHaveBeenCalled();
 
 		fixture.componentInstance.state.set('closed');
@@ -1059,8 +1124,10 @@ describe('BrnDialogDrag', () => {
 		await waitFor(() => expect(document.querySelector('[data-testid="content"]')).toBeNull());
 
 		expect(paneObservers[0][1].disconnected).toBe(true);
-		expect(windowReleases).toBe(2);
+		expect(boundaryObservers[0][1].disconnected).toBe(true);
+		expect(windowReleases).toBe(3);
 		expect(dispose).toHaveBeenCalledTimes(1);
+		area.remove();
 	});
 
 	it('removes the capture listeners of the handle when the dialog closes', async () => {

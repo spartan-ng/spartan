@@ -10,6 +10,9 @@ import { classes } from '<%- importAlias %>/utils';
 })
 export class HlmAlertDialogDragHandle {
 	constructor() {
-		classes(() => 'cursor-move touch-none select-none');
+		classes(
+			() =>
+				'cursor-move touch-none select-none data-disabled:cursor-auto data-disabled:touch-auto data-disabled:select-auto',
+		);
 	}
 }

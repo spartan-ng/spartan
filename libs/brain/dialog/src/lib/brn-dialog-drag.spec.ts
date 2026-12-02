@@ -557,19 +557,27 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().left).toBe(moved.left);
 	});
 
-	it('does not move while brnDialogDragDisabled is set', async () => {
+	it('does not move while brnDialogDragDisabled is set, and marks the handle data-disabled', async () => {
 		const { fixture } = await openDraggable();
 		fixture.componentInstance.disabled.set(true);
 		fixture.detectChanges();
 		const pane = paneOf(byTestId('content'));
 		const before = pane.getBoundingClientRect();
 
-		drag(byTestId('title'), 60, 40);
+		expect(byTestId('handle').hasAttribute('data-disabled')).toBe(true);
+
+		const down = drag(byTestId('title'), 60, 40);
 		byTestId('title').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
 		await nextFrame();
 
 		expect(pane.getBoundingClientRect().left).toBe(before.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
+		// A handle that cannot move leaves the press to the browser.
+		expect(down.defaultPrevented).toBe(false);
+
+		fixture.componentInstance.disabled.set(false);
+		fixture.detectChanges();
+		expect(byTestId('handle').hasAttribute('data-disabled')).toBe(false);
 	});
 
 	it('leaves a dialog attached to an element where the overlay puts it, also after a resize', async () => {
@@ -593,6 +601,7 @@ describe('BrnDialogDrag', () => {
 		expect(pane.getBoundingClientRect().top).toBeCloseTo(placed.top, 0);
 		expect(fixture.componentInstance.moves).toEqual([]);
 		expect(byTestId('attached-move').getAttribute('aria-disabled')).toBe('true');
+		expect(byTestId('attached-handle').hasAttribute('data-disabled')).toBe(true);
 	});
 
 	it('starts centred on every opening', async () => {

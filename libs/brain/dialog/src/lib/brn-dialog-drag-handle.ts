@@ -24,12 +24,15 @@ const INTERACTIVE_SELECTOR = [
 /**
  * Marks the element a draggable dialog moves by, normally its header. A press moved past the drag
  * threshold moves the dialog, a click stays a click, a double click centres the dialog again.
- * Controls inside the handle keep their own pointer handling.
+ * Controls inside the handle keep their own pointer handling. While the dialog cannot move (moving
+ * turned off, or the dialog attached to an element) the handle carries `data-disabled` and leaves
+ * presses alone.
  */
 @Directive({
 	selector: '[brnDialogDragHandle]',
 	exportAs: 'brnDialogDragHandle',
 	host: {
+		'[attr.data-disabled]': '_disabled() ? "" : null',
 		'(mousedown)': '_onPress($event)',
 		'(dblclick)': '_onDoubleClick($event)',
 	},
@@ -58,9 +61,13 @@ export class BrnDialogDragHandle {
 		});
 	}
 
+	protected _disabled(): boolean {
+		return !this._control || this._control.disabled();
+	}
+
 	protected _onPress(event: MouseEvent): void {
 		// Keep the focus where it is and select no text. Touch is left alone, so taps still click.
-		if (!this._isOnControl(event)) event.preventDefault();
+		if (!this._disabled() && !this._isOnControl(event)) event.preventDefault();
 	}
 
 	protected _onDoubleClick(event: MouseEvent): void {

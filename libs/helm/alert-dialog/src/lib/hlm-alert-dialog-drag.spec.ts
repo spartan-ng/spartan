@@ -105,6 +105,7 @@ describe('HlmAlertDialogDrag', () => {
 		expect(handle().classList).toContain('cursor-move');
 		expect(handle().classList).toContain('select-none');
 		expect(handle().classList).toContain('touch-none');
+		expect(handle().hasAttribute('data-disabled')).toBe(false);
 	});
 
 	it('styles the content while it moves', async () => {
@@ -114,7 +115,7 @@ describe('HlmAlertDialogDrag', () => {
 		expect(content.classList).toContain('data-moving:select-none');
 	});
 
-	it('does not move while hlmAlertDialogDragDisabled is set', async () => {
+	it('does not move while hlmAlertDialogDragDisabled is set, and styles the handle while it cannot', async () => {
 		const { fixture } = await open();
 		fixture.componentInstance.disabled.set(true);
 		fixture.detectChanges();
@@ -125,6 +126,11 @@ describe('HlmAlertDialogDrag', () => {
 
 		expect(pane().getBoundingClientRect().left).toBe(before.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
+		// The handle drops the move cursor, touch-none and select-none while moving is off.
+		expect(handle().hasAttribute('data-disabled')).toBe(true);
+		expect(handle().classList).toContain('data-disabled:cursor-auto');
+		expect(handle().classList).toContain('data-disabled:touch-auto');
+		expect(handle().classList).toContain('data-disabled:select-auto');
 	});
 
 	it('stays inside the boundary input', async () => {

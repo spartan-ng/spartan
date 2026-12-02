@@ -177,6 +177,7 @@ describe('HlmDialogDrag', () => {
 		expect(handle().classList).toContain('cursor-move');
 		expect(handle().classList).toContain('select-none');
 		expect(handle().classList).toContain('touch-none');
+		expect(handle().hasAttribute('data-disabled')).toBe(false);
 		expect(handle().classList).toContain('spartan-dialog-header');
 	});
 
@@ -252,7 +253,7 @@ describe('HlmDialogDrag', () => {
 		expect(pane().getBoundingClientRect().top).toBeCloseTo(centred.top, 0);
 	});
 
-	it('does not move while hlmDialogDragDisabled is set, and styles the content while it moves', async () => {
+	it('does not move while hlmDialogDragDisabled is set, styles the content while it moves and the handle while it cannot', async () => {
 		const { fixture } = await render(DraggableDialogHost);
 		await settle();
 		const content = document.querySelector('hlm-dialog-content')!;
@@ -267,6 +268,11 @@ describe('HlmDialogDrag', () => {
 
 		expect(pane().getBoundingClientRect().left).toBe(before.left);
 		expect(fixture.componentInstance.moves).toEqual([]);
+		// The handle drops the move cursor, touch-none and select-none while moving is off.
+		expect(handle().hasAttribute('data-disabled')).toBe(true);
+		expect(handle().classList).toContain('data-disabled:cursor-auto');
+		expect(handle().classList).toContain('data-disabled:touch-auto');
+		expect(handle().classList).toContain('data-disabled:select-auto');
 	});
 
 	it('makes a dialog opened through the service with draggable movable by the header, the keys and a double click', async () => {

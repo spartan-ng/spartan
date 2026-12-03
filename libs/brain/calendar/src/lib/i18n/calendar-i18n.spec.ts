@@ -113,11 +113,15 @@ describe('BrnCalendarI18nService', () => {
 			expect(arConfig.firstDayOfWeek()).toBe(6);
 		});
 
-		it('should work the names out once per locale', () => {
+		it('should give each caller its own copy of the month names', () => {
 			useDefaultLocale('es-ES');
 			const config = new BrnCalendarI18nService().config();
 
-			expect(config.months()).toBe(config.months());
+			const months = config.months();
+			months.reverse();
+
+			expect(config.months()).not.toBe(months);
+			expect(config.months()[0]).toBe('ene');
 		});
 
 		it('should read the older weekInfo getter when getWeekInfo is missing', () => {

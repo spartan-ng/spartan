@@ -37,6 +37,29 @@ describe('extractPrimitiveCodeGenerator', () => {
 		expect(accordion['accordion']['default']).toContain('spartan-accordion-preview');
 	});
 
+	it('should prefix AI Elements snippets so they cannot overwrite a component', async () => {
+		tree.write(
+			`${componentsBasePath}/message/message.preview.ts`,
+			`import { Component } from '@angular/core';
+			@Component({ selector: 'spartan-message-preview', template: 'Component' })
+			export class MessagePreview {}`,
+		);
+		tree.write(
+			'apps/app/src/app/pages/(ai-elements)/ai-elements/(message)/message.preview.ts',
+			`import { Component } from '@angular/core';
+			@Component({ selector: 'spartan-ai-message-preview', template: 'Pattern' })
+			export class AiMessagePreview {}`,
+		);
+
+		await extractPrimitiveCodeGenerator(tree);
+
+		const component = readJson(tree, 'apps/app/src/public/data/primitives-snippets/message.json');
+		expect(component['message']['default']).toContain('spartan-message-preview');
+
+		const pattern = readJson(tree, 'apps/app/src/public/data/primitives-snippets/ai-elements-message.json');
+		expect(pattern['ai-elements-message']['default']).toContain('spartan-ai-message-preview');
+	});
+
 	it('should handle multiple examples for a single primitive', async () => {
 		// Arrange
 		tree.write(

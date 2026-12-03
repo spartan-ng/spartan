@@ -536,6 +536,41 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "outputs": [],
         "selector": "[hlmAlertDialogDescription]",
       },
+      "HlmAlertDialogDrag": {
+        "exportAs": "hlmAlertDialogDrag",
+        "inputs": [
+          {
+            "name": "hlmAlertDialogDragDisabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "boundary",
+            "required": false,
+            "type": "BrnDialogDragBoundary",
+          },
+          {
+            "name": "keyboardStep",
+            "required": false,
+            "type": "number",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "moved",
+            "type": "BrnDialogDragPosition",
+          },
+        ],
+        "selector": "[hlmAlertDialogDrag]",
+      },
+      "HlmAlertDialogDragHandle": {
+        "exportAs": "hlmAlertDialogDragHandle",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "[hlmAlertDialogDragHandle]",
+      },
       "HlmAlertDialogFooter": {
         "exportAs": "hlmAlertDialogFooter",
         "inputs": [],
@@ -556,6 +591,13 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "models": [],
         "outputs": [],
         "selector": "[hlmAlertDialogMedia],hlm-alert-dialog-media",
+      },
+      "HlmAlertDialogMoveButton": {
+        "exportAs": "hlmAlertDialogMoveButton",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "button[hlmAlertDialogMoveButton]",
       },
       "HlmAlertDialogOverlay": {
         "exportAs": "hlmAlertDialogOverlay",
@@ -4772,6 +4814,48 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "outputs": [],
         "selector": "[brnDialogDescription]",
       },
+      "BrnDialogDrag": {
+        "exportAs": "brnDialogDrag",
+        "inputs": [
+          {
+            "name": "brnDialogDragDisabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "boundary",
+            "required": false,
+            "type": "BrnDialogDragBoundary",
+          },
+          {
+            "name": "keyboardStep",
+            "required": false,
+            "type": "number",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "moved",
+            "type": "BrnDialogDragPosition",
+          },
+        ],
+        "selector": "[brnDialogDrag]",
+      },
+      "BrnDialogDragHandle": {
+        "exportAs": "brnDialogDragHandle",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnDialogDragHandle]",
+      },
+      "BrnDialogMoveButton": {
+        "exportAs": "brnDialogMoveButton",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "button[brnDialogMoveButton]",
+      },
       "BrnDialogOverlay": {
         "exportAs": "brnDialogOverlay",
         "inputs": [
@@ -4946,6 +5030,41 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "outputs": [],
         "selector": "[hlmDialogDescription]",
       },
+      "HlmDialogDrag": {
+        "exportAs": "hlmDialogDrag",
+        "inputs": [
+          {
+            "name": "hlmDialogDragDisabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "boundary",
+            "required": false,
+            "type": "BrnDialogDragBoundary",
+          },
+          {
+            "name": "keyboardStep",
+            "required": false,
+            "type": "number",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "moved",
+            "type": "BrnDialogDragPosition",
+          },
+        ],
+        "selector": "[hlmDialogDrag]",
+      },
+      "HlmDialogDragHandle": {
+        "exportAs": "hlmDialogDragHandle",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "[hlmDialogDragHandle]",
+      },
       "HlmDialogFooter": {
         "exportAs": "hlmDialogFooter",
         "inputs": [],
@@ -4959,6 +5078,13 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "models": [],
         "outputs": [],
         "selector": "[hlmDialogHeader],hlm-dialog-header",
+      },
+      "HlmDialogMoveButton": {
+        "exportAs": "hlmDialogMoveButton",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "button[hlmDialogMoveButton]",
       },
       "HlmDialogOverlay": {
         "exportAs": "hlmDialogOverlay",

@@ -841,6 +841,32 @@ describe('BrnDialogDrag', () => {
 		area.remove();
 	});
 
+	it('moves the pane back inside a boundary element that shrinks only by losing its padding', async () => {
+		const area = document.createElement('div');
+		// The border box is 500px wide; the content box stays 400px wide when the padding goes.
+		area.style.cssText = 'position:fixed;left:0;top:0;width:400px;padding-right:100px;height:400px';
+		document.body.appendChild(area);
+		const { fixture } = await openDraggable();
+		fixture.componentInstance.boundary.set(area);
+		fixture.detectChanges();
+		const pane = paneOf(byTestId('content'));
+		for (let i = 0; i < 10; i++) {
+			byTestId('move').dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }),
+			);
+		}
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(500, 0));
+
+		// Let the first notification of the newly observed boundary pass, so it cannot hide the change.
+		await nextFrame();
+
+		// No window resize and no change of the content box: only the padding goes.
+		area.style.paddingRight = '0';
+
+		await waitFor(() => expect(pane.getBoundingClientRect().right).toBeCloseTo(400, 0));
+		area.remove();
+	});
+
 	it('stops observing a boundary element once the boundary input moves to another one', async () => {
 		const observed = new Set<Element>();
 		const NativeResizeObserver = window.ResizeObserver;

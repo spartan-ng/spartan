@@ -144,7 +144,8 @@ export class BrnDialogDrag {
 				const contentResize = new Observable<void>((subscriber) => {
 					if (typeof ResizeObserver === 'undefined') return undefined;
 					const observer = new ResizeObserver(() => subscriber.next());
-					observer.observe(pane);
+					// Containment measures the border box, so a padding or a border that changes counts too.
+					observer.observe(pane, { box: 'border-box' });
 					this._resizeObserver = observer;
 					this._observeBoundary();
 					return () => {
@@ -211,7 +212,7 @@ export class BrnDialogDrag {
 		const boundary = this.boundary() === 'viewport' ? null : this._boundaryElement();
 		if (boundary === this._observedBoundary) return;
 		if (this._observedBoundary) observer.unobserve(this._observedBoundary);
-		if (boundary) observer.observe(boundary);
+		if (boundary) observer.observe(boundary, { box: 'border-box' });
 		this._observedBoundary = boundary;
 	}
 

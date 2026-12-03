@@ -127,7 +127,8 @@ const defaultsFor = (locale: string): LocaleDefaults => {
 
 const defaultCalendarI18n: Required<BrnCalendarI18n> = {
 	formatWeekdayName: (index: number) => defaultsFor(defaultLocale()).weekdayNames[index],
-	months: () => defaultsFor(defaultLocale()).months,
+	// A copy, so a caller that reorders its array cannot change the cached one other calendars use.
+	months: () => [...defaultsFor(defaultLocale()).months] as MonthLabels,
 	years: (startYear?: number, endYear?: number) => {
 		const currentYear = new Date().getFullYear();
 		const firstYear = startYear ?? currentYear - 100;

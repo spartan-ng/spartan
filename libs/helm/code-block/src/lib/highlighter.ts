@@ -4,11 +4,7 @@ import { escapeHtml, normalizeCode } from './code-block-utils';
 
 export { escapeHtml, normalizeCode } from './code-block-utils';
 
-/**
- * Languages are registered here, not bundled. Each entry is a dynamic import, so a language
- * only downloads the first time it is used. Add a language by adding an entry and, when the
- * name differs, an alias below. Anything missing renders as plain text.
- */
+// Loaded on first use; add an entry (and an alias when the name differs) for a new language.
 const LANGUAGES = {
 	bash: () => import('shiki/langs/shellscript.mjs'),
 	css: () => import('shiki/langs/css.mjs'),
@@ -71,18 +67,11 @@ export type HighlightedCode = { lines: string[]; state?: GrammarState };
 
 /** A highlighter bound to one language. */
 export type CodeBlockHighlighter = {
-	/**
-	 * Highlights code and returns one HTML string per line, plus the grammar state after the
-	 * last line. Pass that state back to continue where the previous call left off, which is
-	 * what keeps streaming output cheap.
-	 */
+	/** Returns HTML per line and the grammar state to resume from. */
 	highlight(code: string, state?: GrammarState): HighlightedCode;
 };
 
-/**
- * Loads a language and returns a highlighter for it, or `null` for a language that is not
- * registered. `ansi` is supported without a grammar and renders terminal colors.
- */
+/** Returns a highlighter for a registered language, or `null`. */
 export async function loadHighlighter(language: string): Promise<CodeBlockHighlighter | null> {
 	const name = language.trim().toLowerCase();
 	const lang = name === 'ansi' ? 'ansi' : name in LANGUAGES ? (name as CodeBlockLanguage) : ALIASES[name];
@@ -105,8 +94,7 @@ export async function loadHighlighter(language: string): Promise<CodeBlockHighli
 					grammarState: state,
 				}).tokens;
 
-			// ANSI has no grammar state, so each line is tokenized on its own and gets the same
-			// colors whether it arrives in one piece or streams.
+			// ANSI has no grammar state, so tokenize each line on its own.
 			const tokens = lang === 'ansi' ? code.split('\n').flatMap((line) => tokenize(line)) : tokenize(code);
 
 			return {
@@ -117,13 +105,7 @@ export async function loadHighlighter(language: string): Promise<CodeBlockHighli
 	};
 }
 
-/**
- * Highlights code with Shiki and returns one HTML string per line.
- *
- * The highlighter runs its JavaScript engine, so there is no WASM to load, and it works during
- * server rendering as well as in the browser. A language that is not registered returns `null`
- * so the caller can fall back to plain text.
- */
+/** Highlights code with Shiki; `null` for an unknown language. */
 export async function highlightCode(code: string, language: string): Promise<string[] | null> {
 	const highlighter = await loadHighlighter(language);
 	return highlighter ? highlighter.highlight(normalizeCode(code)).lines : null;

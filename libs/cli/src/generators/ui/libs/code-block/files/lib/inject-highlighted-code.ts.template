@@ -3,19 +3,8 @@ import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { escapeHtml, normalizeCode } from './code-block-utils';
 
 /**
- * Highlights code with Shiki and returns one HTML string per line.
- *
- * Call it in an injection context, like any other `inject*` function:
- *
- * ```ts
- * readonly lines = injectHighlightedCode(this.code, this.language);
- * ```
- *
- * Pass getters or signals so the result follows the code as it changes. Read `lines()` in the
- * template and render each entry with `hlmCodeBlockLine [html]="line"`.
- *
- * It returns plain lines while the highlighter loads, and for a language that is not
- * registered.
+ * Returns one highlighted HTML string per line, or plain lines until the language loads.
+ * Call it in an injection context and pass getters or signals.
  */
 export function injectHighlightedCode(
 	code: () => string | null | undefined,
@@ -23,12 +12,10 @@ export function injectHighlightedCode(
 ): Signal<SafeHtml[]> {
 	const sanitizer = inject(DomSanitizer);
 
-	// The language is the only async part, and Shiki caches it, so this loads once per language
-	// instead of once per code change.
+	// Shiki caches languages, so this loads once per language.
 	const highlighter = resource({
 		params: () => language() ?? undefined,
-		// Imported lazily so importing the hook (for example through `HlmCodeBlockContent`)
-		// does not pull Shiki into the chunk used by plain code blocks.
+		// Lazy import keeps Shiki out of chunks that only use plain blocks.
 		loader: async ({ params }) => {
 			const { loadHighlighter } = await import('./highlighter');
 			return loadHighlighter(params);
@@ -43,15 +30,14 @@ export function injectHighlightedCode(
 		// `value()` throws when the language chunk failed to load; fall back to plain text.
 		const instance = highlighter.hasValue() ? highlighter.value() : null;
 
-		// A blank line is an empty string so `hlmCodeBlockLine` can keep its newline.
+		// Blank lines are empty strings; `hlmCodeBlockLine` renders the newline.
 		const toLine = (line: string) => (line === '' ? '' : sanitizer.bypassSecurityTrustHtml(line));
 
-		// Plain fallback while Shiki loads, or for a language that is not registered.
+		// Plain fallback while Shiki loads, or for an unknown language.
 		if (!instance) {
 			return codeValue.split('\n').map((line) => toLine(escapeHtml(line)));
 		}
 
-		// Tokenizing is synchronous, so streaming code only costs a re-tokenize, not a reload.
 		return instance.highlight(codeValue).lines.map(toLine);
 	});
 }

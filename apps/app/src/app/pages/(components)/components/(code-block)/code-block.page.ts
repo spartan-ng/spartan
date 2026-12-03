@@ -115,13 +115,13 @@ export const routeMeta: RouteMeta = {
 				ngCode="ng g @spartan-ng/cli:ui code-block"
 			/>
 			<p class="${hlmP}">
-				Syntax highlighting is optional. Install
+				Syntax highlighting uses
 				<a class="underline" href="https://shiki.style" target="_blank" rel="noreferrer">Shiki</a>
-				when you use
-				<code class="${hlmCode}">injectHighlightedCode</code>
-				:
+				, which is installed with the component. Blocks without a
+				<code class="${hlmCode}">language</code>
+				render plain text. If you copy the component manually, install it with
 				<code class="${hlmCode}">pnpm add shiki</code>
-				. Blocks that only show plain output do not need it.
+				.
 			</p>
 
 			<spartan-section-sub-heading id="usage">Usage</spartan-section-sub-heading>
@@ -376,9 +376,11 @@ export const routeMeta: RouteMeta = {
 
 			<h3 id="languages" spartanH4>Languages</h3>
 			<p class="${hlmP} mb-2">
-				Each language loads the first time it is used. Edit the list in
+				Each language loads the first time it is used. To add a language, edit the list in the
+				<code class="${hlmCode}">highlighter.ts</code>
+				file in your generated code-block directory. Library contributors edit
 				<code class="${hlmCode}">libs/helm/code-block/src/lib/highlighter.ts</code>
-				. A language that is not in the list renders as plain text.
+				instead. A language that is not in the list renders as plain text.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

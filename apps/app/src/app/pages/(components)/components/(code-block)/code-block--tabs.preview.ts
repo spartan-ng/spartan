@@ -69,14 +69,15 @@ import { HlmTabsImports } from '@spartan-ng/helm/tabs';
 export class CodeBlockTabs {
 	protected readonly _service = `import { Injectable, signal } from '@angular/core';
 
-export type Message = { role: 'user' | 'assistant'; text: string };
+export type Message = { id: number; role: 'user' | 'assistant'; text: string };
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
 	readonly messages = signal<Message[]>([]);
+	private _nextId = 0;
 
 	async send(text: string): Promise<void> {
-		this.messages.update((messages) => [...messages, { role: 'user', text }]);
+		this.messages.update((messages) => [...messages, { id: ++this._nextId, role: 'user', text }]);
 
 		const response = await fetch('/api/chat', {
 			method: 'POST',
@@ -88,16 +89,19 @@ export class ChatService {
 
 		const reader = response.body.getReader();
 		const decoder = new TextDecoder();
+		const replyId = ++this._nextId;
 		let reply = '';
 
-		this.messages.update((messages) => [...messages, { role: 'assistant', text: '' }]);
+		this.messages.update((messages) => [...messages, { id: replyId, role: 'assistant', text: '' }]);
 
 		for (;;) {
 			const { done, value } = await reader.read();
 			if (done) break;
 
 			reply += decoder.decode(value, { stream: true });
-			this.messages.update((messages) => [...messages.slice(0, -1), { role: 'assistant', text: reply }]);
+			this.messages.update((messages) =>
+				messages.map((message) => (message.id === replyId ? { ...message, text: reply } : message)),
+			);
 		}
 	}
 }`;
@@ -126,7 +130,7 @@ export class ChatComponent {
 	}
 }`;
 
-	protected readonly _template = `@for (message of _chat.messages(); track $index) {
+	protected readonly _template = `@for (message of _chat.messages(); track message.id) {
 	<p>{{ message.text }}</p>
 }
 

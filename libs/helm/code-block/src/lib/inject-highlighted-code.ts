@@ -40,14 +40,18 @@ export function injectHighlightedCode(
 		if (value == null) return [];
 
 		const codeValue = normalizeCode(value);
-		const instance = highlighter.value();
+		// `value()` throws when the language chunk failed to load; fall back to plain text.
+		const instance = highlighter.hasValue() ? highlighter.value() : null;
+
+		// A blank line renders a newline so copying a selection keeps blank lines.
+		const toLine = (line: string) => sanitizer.bypassSecurityTrustHtml(line === '' ? '\n' : line);
 
 		// Plain fallback while Shiki loads, or for a language that is not registered.
 		if (!instance) {
-			return codeValue.split('\n').map((line) => sanitizer.bypassSecurityTrustHtml(escapeHtml(line)));
+			return codeValue.split('\n').map((line) => toLine(escapeHtml(line)));
 		}
 
 		// Tokenizing is synchronous, so streaming code only costs a re-tokenize, not a reload.
-		return instance.highlight(codeValue).lines.map((line) => sanitizer.bypassSecurityTrustHtml(line));
+		return instance.highlight(codeValue).lines.map(toLine);
 	});
 }

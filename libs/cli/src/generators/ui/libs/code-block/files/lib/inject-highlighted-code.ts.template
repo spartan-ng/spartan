@@ -43,8 +43,8 @@ export function injectHighlightedCode(
 		// `value()` throws when the language chunk failed to load; fall back to plain text.
 		const instance = highlighter.hasValue() ? highlighter.value() : null;
 
-		// A blank line renders a newline so copying a selection keeps blank lines.
-		const toLine = (line: string) => sanitizer.bypassSecurityTrustHtml(line === '' ? '\n' : line);
+		// A blank line is an empty string so `hlmCodeBlockLine` can keep its newline.
+		const toLine = (line: string) => (line === '' ? '' : sanitizer.bypassSecurityTrustHtml(line));
 
 		// Plain fallback while Shiki loads, or for a language that is not registered.
 		if (!instance) {

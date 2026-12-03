@@ -74,6 +74,7 @@ import { HeaderMobileNav } from './header-mobile-nav';
 					<a spartanNavLink="/blocks">Blocks</a>
 					<a spartanNavLink="/typeset">Typeset</a>
 					<a spartanNavLink="/colors">Colors</a>
+					<a spartanNavLink="/charts">Charts</a>
 					<a spartanNavLink="/stack">Stack</a>
 				</div>
 

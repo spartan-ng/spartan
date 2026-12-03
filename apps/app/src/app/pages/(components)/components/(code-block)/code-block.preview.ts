@@ -1,19 +1,22 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDownload, lucideWrapText } from '@ng-icons/lucide';
+import { lucideDownload, lucideFileCode, lucideWrapText } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
+import { HlmCodeBlockImports, injectHighlightedCode } from '@spartan-ng/helm/code-block';
 
 @Component({
 	selector: 'spartan-code-block-preview',
 	imports: [HlmCodeBlockImports, HlmButton, NgIcon],
-	providers: [provideIcons({ lucideDownload, lucideWrapText })],
+	providers: [provideIcons({ lucideDownload, lucideFileCode, lucideWrapText })],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<div class="w-full max-w-lg">
 			<hlm-code-block>
 				<hlm-code-block-header>
-					<hlm-code-block-title>app/hello.component.ts</hlm-code-block-title>
+					<hlm-code-block-title>
+						<ng-icon name="lucideFileCode" />
+						app/hello.component.ts
+					</hlm-code-block-title>
 					<hlm-code-block-actions>
 						<button
 							hlmBtn
@@ -37,7 +40,11 @@ import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
 						<button hlmCodeBlockCopyButton [value]="_code"></button>
 					</hlm-code-block-actions>
 				</hlm-code-block-header>
-				<pre hlmCodeBlockContent [code]="_code" [wrap]="_wrap()"></pre>
+				<pre hlmCodeBlockContent lineNumbers [wrap]="_wrap()">
+					@for (line of _lines(); track $index) {
+						<span hlmCodeBlockLine [html]="line" [variant]="_variant($index)"></span>
+					}
+				</pre>
 			</hlm-code-block>
 		</div>
 	`,
@@ -54,6 +61,15 @@ export class CodeBlockPreview {
 export class HelloComponent {
   readonly name = input('Angular');
 }`;
+
+	protected readonly _lines = injectHighlightedCode(
+		() => this._code,
+		() => 'typescript',
+	);
+
+	protected _variant(index: number): 'default' | 'highlighted' {
+		return index >= 2 && index <= 5 ? 'highlighted' : 'default';
+	}
 
 	protected _download(value: string, filename: string): void {
 		const url = URL.createObjectURL(new Blob([value], { type: 'text/plain' }));

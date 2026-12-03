@@ -7,6 +7,7 @@ import { HlmCodeBlockHeader } from './lib/hlm-code-block-header';
 import { HlmCodeBlockLine } from './lib/hlm-code-block-line';
 import { HlmCodeBlockTitle } from './lib/hlm-code-block-title';
 
+export * from './lib/highlighter';
 export * from './lib/hlm-code-block';
 export * from './lib/hlm-code-block-actions';
 export * from './lib/hlm-code-block-content';
@@ -15,6 +16,7 @@ export * from './lib/hlm-code-block-footer';
 export * from './lib/hlm-code-block-header';
 export * from './lib/hlm-code-block-line';
 export * from './lib/hlm-code-block-title';
+export * from './lib/inject-highlighted-code';
 
 export const HlmCodeBlockImports = [
 	HlmCodeBlock,

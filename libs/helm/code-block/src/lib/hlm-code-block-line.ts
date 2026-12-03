@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { SafeHtml } from '@angular/platform-browser';
 import { classes } from '@spartan-ng/helm/utils';
 import { cva, VariantProps } from 'class-variance-authority';
 
@@ -29,12 +30,29 @@ type CodeBlockLineVariants = VariantProps<typeof codeBlockLineVariants>;
 	host: { 'data-slot': 'code-block-line', '[attr.data-variant]': 'variant()' },
 	template: `
 		<span data-slot="code-block-line-content" class="min-w-0">
-			<ng-content />
+			@if (_blank()) {
+				<span>{{ _newline }}</span>
+			} @else if (html(); as value) {
+				<span [innerHTML]="value"></span>
+			} @else {
+				<ng-content />
+			}
 		</span>
 	`,
 })
 export class HlmCodeBlockLine {
 	public readonly variant = input<CodeBlockLineVariants['variant']>('default');
+
+	/**
+	 * Pre-highlighted markup for one line, as returned by `injectHighlightedCode`.
+	 * An empty string renders a blank line; `null` projects children.
+	 */
+	public readonly html = input<string | SafeHtml | null>(null);
+
+	/** An empty string marks a blank line, so copying a selection keeps it. */
+	protected readonly _blank = computed(() => this.html() === '');
+
+	protected readonly _newline = '\n';
 
 	constructor() {
 		classes(() => codeBlockLineVariants({ variant: this.variant() }));

@@ -22,11 +22,9 @@ import { classes } from '@spartan-ng/helm/utils';
 	template: `
 		<ng-icon [name]="_icon()" />
 
-		@if (_copied()) {
-			<span aria-live="polite" class="sr-only">
-				{{ copiedText() }}
-			</span>
-		}
+		<span aria-live="polite" class="sr-only">
+			{{ _copied() ? copiedText() : '' }}
+		</span>
 	`,
 })
 export class HlmCodeBlockCopyButton {

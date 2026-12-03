@@ -14,7 +14,7 @@ import { HlmCodeBlockImports } from '@spartan-ng/helm/code-block';
 						<button hlmCodeBlockCopyButton [value]="_code"></button>
 					</hlm-code-block-actions>
 				</hlm-code-block-header>
-				<pre hlmCodeBlockContent [code]="_code" lineNumbers [startLine]="10"></pre>
+				<pre hlmCodeBlockContent [code]="_code" language="typescript" lineNumbers [startLine]="10"></pre>
 			</hlm-code-block>
 		</div>
 	`,

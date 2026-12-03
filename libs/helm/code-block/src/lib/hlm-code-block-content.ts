@@ -10,7 +10,9 @@ import {
 	numberAttribute,
 } from '@angular/core';
 import { classes } from '@spartan-ng/helm/utils';
+import { normalizeCode } from './code-block-utils';
 import { HlmCodeBlockLine } from './hlm-code-block-line';
+import { injectHighlightedCode } from './inject-highlighted-code';
 
 @Component({
 	// eslint-disable-next-line @angular-eslint/component-selector
@@ -31,9 +33,13 @@ import { HlmCodeBlockLine } from './hlm-code-block-line';
 			data-slot="code-block-code"
 			class="spartan-code-block-code grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
 		>
-			@if (_lines(); as lines) {
+			@if (language() && _hasCode() && _highlighted(); as lines) {
 				@for (line of lines; track $index) {
-					<span hlmCodeBlockLine>{{ line }}</span>
+					<span hlmCodeBlockLine [html]="line"></span>
+				}
+			} @else if (_lines(); as lines) {
+				@for (line of lines; track $index) {
+					<span hlmCodeBlockLine [html]="line === '' ? '' : null">{{ line }}</span>
 				}
 			} @else if (_hasCode()) {
 				<span [textContent]="_code()"></span>
@@ -56,22 +62,27 @@ export class HlmCodeBlockContent {
 	/** When set, the code is rendered line by line instead of projecting `<ng-content />`. */
 	public readonly code = input<string>();
 
-	protected readonly _code = computed(() => {
-		const code = this.code();
-		return typeof code === 'string' ? code : null;
-	});
+	/**
+	 * Highlights the code with Shiki when the language is registered, for example `tsx` or
+	 * `bash`. While the language loads, the code renders as plain text.
+	 */
+	public readonly language = input<string>();
+
+	protected readonly _code = computed(() => this.code() ?? null);
 
 	protected readonly _hasCode = computed(() => this._code() !== null);
+
+	protected readonly _highlighted = injectHighlightedCode(
+		() => this._code(),
+		() => this.language(),
+	);
 
 	protected readonly _lines = computed(() => {
 		const code = this._code();
 		if (!this.lineNumbers() || code === null) return null;
 
-		// An empty line renders a newline so copying a selection keeps blank lines.
-		return code
-			.replace(/\n$/, '')
-			.split('\n')
-			.map((line) => (line === '' ? '\n' : line));
+		// An empty line is passed as an empty `html` value so `hlmCodeBlockLine` owns the newline.
+		return normalizeCode(code).split('\n');
 	});
 
 	protected readonly _style = computed(() => `line ${this.startLine() - 1}`);

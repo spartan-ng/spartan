@@ -1,8 +1,12 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { render, type RenderResult, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { BrnNavigationMenu } from './brn-navigation-menu';
 import { BrnNavigationMenuContent } from './brn-navigation-menu-content';
+import { BrnNavigationMenuContentService } from './brn-navigation-menu-content.service';
 import { BrnNavigationMenuItem } from './brn-navigation-menu-item';
 import { BrnNavigationMenuLink } from './brn-navigation-menu-link';
 import { BrnNavigationMenuList } from './brn-navigation-menu-list';
@@ -383,5 +387,34 @@ describe('BrnNavigationMenu (nested)', () => {
 		nestedView.detectChanges();
 
 		expect(document.activeElement).toBe(screen.getByTestId('sub-trigger2'));
+	});
+});
+
+describe('BrnNavigationMenuContentService overlay lifecycle', () => {
+	// CDK gives every overlay its own host element in the container, attached or not.
+	const overlayHosts = () => TestBed.inject(OverlayContainer).getContainerElement().children.length;
+
+	afterEach(() => {
+		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+	});
+
+	it('keeps one overlay per trigger and disposes them when the menu is destroyed', async () => {
+		const view = await render(NavigationMenuSpec);
+		expect(overlayHosts()).toBe(2);
+
+		view.fixture.destroy();
+		expect(overlayHosts()).toBe(0);
+	});
+
+	it('disposes the previous overlay when setConfig is called again', async () => {
+		const view = await render(NavigationMenuSpec);
+		const service = view.fixture.debugElement
+			.query(By.directive(BrnNavigationMenuItem))
+			.injector.get(BrnNavigationMenuContentService);
+		const trigger = screen.getByTestId('trigger1');
+
+		service.setConfig({ attachTo: new ElementRef(trigger), orientation: 'vertical' });
+
+		expect(overlayHosts()).toBe(2);
 	});
 });

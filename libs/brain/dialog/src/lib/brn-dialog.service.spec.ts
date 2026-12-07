@@ -1,3 +1,5 @@
+import { Overlay } from '@angular/cdk/overlay';
+import { ComponentPortal } from '@angular/cdk/portal';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrnPopover, BrnPopoverContent } from '@spartan-ng/brain/popover';
@@ -13,6 +15,22 @@ import { BrnDialogService } from './brn-dialog.service';
 	`,
 })
 class DialogContent {}
+
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<button>Dialog button</button>
+	`,
+})
+class DialogWithButton {}
+
+@Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<button>Overlay button</button>
+	`,
+})
+class OverlayWithButton {}
 
 /** CDK's outside-click dispatcher records the target on `pointerdown` and emits on the following `click`. */
 const pointerClick = (target: Element) => {
@@ -116,6 +134,28 @@ describe('BrnDialogService', () => {
 		const dialog = TestBed.inject(BrnDialogService).open(DialogContent);
 
 		pressEscape(true);
+
+		expect(dialog.state()).toBe('open');
+	});
+
+	it('stays open when clicking inside an overlay nested in it while a deeper overlay is open', () => {
+		const dialog = TestBed.inject(BrnDialogService).open(DialogWithButton);
+		const overlay = TestBed.inject(Overlay);
+		const openFrom = (origin: HTMLElement) => {
+			const ref = overlay.create({
+				positionStrategy: overlay
+					.position()
+					.flexibleConnectedTo(origin)
+					.withPositions([{ originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top' }]),
+			});
+			ref.attach(new ComponentPortal(OverlayWithButton));
+			return ref.overlayElement.querySelector('button')!;
+		};
+		// Mirrors dialog > hover card > tooltip, where each overlay is opened from an element inside the previous one.
+		const hoverCardButton = openFrom(screen.getByRole('button', { name: 'Dialog button' }));
+		openFrom(hoverCardButton);
+
+		pointerClick(hoverCardButton);
 
 		expect(dialog.state()).toBe('open');
 	});

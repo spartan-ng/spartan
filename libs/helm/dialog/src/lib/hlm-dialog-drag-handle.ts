@@ -1,0 +1,17 @@
+import { Directive } from '@angular/core';
+import { BrnDialogDragHandle } from '@spartan-ng/brain/dialog';
+import { classes } from '@spartan-ng/helm/utils';
+
+@Directive({
+	selector: '[hlmDialogDragHandle]',
+	exportAs: 'hlmDialogDragHandle',
+	hostDirectives: [BrnDialogDragHandle],
+})
+export class HlmDialogDragHandle {
+	constructor() {
+		classes(
+			() =>
+				'cursor-move touch-none select-none data-disabled:cursor-auto data-disabled:touch-auto data-disabled:select-auto',
+		);
+	}
+}

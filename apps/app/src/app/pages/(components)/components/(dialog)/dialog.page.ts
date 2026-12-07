@@ -22,6 +22,7 @@ import { Tabs } from '../../../../shared/layout/tabs';
 import { UIApiDocs } from '../../../../shared/layout/ui-docs-section/ui-docs-section';
 import { metaWith } from '../../../../shared/meta/meta.util';
 import { DialogDismissOptions } from './dialog--dismiss-options.preview';
+import { DialogDraggable } from './dialog--draggable.preview';
 import { DialogNoCloseButton } from './dialog--no-close-button.preview';
 import { DialogRtl } from './dialog--rtl.preview';
 import { DialogScrollableContent } from './dialog--scrollable-content.preview';
@@ -65,6 +66,7 @@ export const routeMeta: RouteMeta = {
 		DialogDynamicPreview,
 		DialogDeclarativePreview,
 		DialogClosePreview,
+		DialogDraggable,
 		DialogNoCloseButton,
 		DialogDismissOptions,
 		DialogStickyFooter,
@@ -134,6 +136,87 @@ export const routeMeta: RouteMeta = {
 					<spartan-dialog-scrollable-content />
 				</div>
 				<spartan-code secondTab [code]="_scrollableContentCode()" />
+			</spartan-tabs>
+
+			<h3 id="draggable" spartanH4>Draggable</h3>
+			<p class="${hlmP} mb-6">
+				Add
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				to the dialog content and
+				<code class="${hlmCode}">hlmDialogDragHandle</code>
+				to the element it moves by, normally the header. A press moved past a few pixels moves the dialog, a click stays
+				a click, and buttons, links and fields inside the handle keep working. The dialog stays inside the window while
+				it moves, when the window is resized and when its content grows. A double click on the handle centres it again,
+				and every opening starts centred. Use
+				<code class="${hlmCode}">hlmDialogDragDisabled</code>
+				to turn moving off, and the
+				<code class="${hlmCode}">moved</code>
+				output to read the offset from the centre. Only a dialog that the overlay places with its global position
+				strategy moves: the default, centred dialog, also with
+				<code class="${hlmCode}">attachTo</code>
+				when
+				<code class="${hlmCode}">attachPositions</code>
+				is empty. A dialog placed next to its
+				<code class="${hlmCode}">attachTo</code>
+				element (with
+				<code class="${hlmCode}">attachPositions</code>
+				) or by a
+				<code class="${hlmCode}">positionStrategy</code>
+				that is not global stays where the overlay puts it: moving is off for it.
+			</p>
+			<p class="${hlmP} mb-6">
+				For the keyboard, place a button with
+				<code class="${hlmCode}">hlmDialogMoveButton</code>
+				in the content, with an accessible name and, through
+				<code class="${hlmCode}">aria-describedby</code>
+				, a description of its keys. Place it after the fields, so the first field still gets the initial focus. It does
+				nothing on a click: while it has focus, the arrow keys move the dialog, Shift with an arrow key moves it five
+				times as far, Home centres it, and Escape still closes the dialog. While moving is turned off the button stays,
+				marked disabled, and only
+				<code class="${hlmCode}">reset()</code>
+				centres the dialog. To call it from the template, export the directive with
+				<code class="${hlmCode}">#drag="brnDialogDrag"</code>
+				on the element that carries
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				.
+			</p>
+			<p class="${hlmP} mb-6">
+				To move a dialog opened through
+				<code class="${hlmCode}">HlmDialogService</code>
+				, give the opened component
+				<code class="${hlmCode}">hostDirectives: [HlmDialogDrag]</code>
+				, and put
+				<code class="${hlmCode}">hlmDialogDragHandle</code>
+				on its header and, for the keyboard, a button with
+				<code class="${hlmCode}">hlmDialogMoveButton</code>
+				in its template. With the host directive the component reaches
+				<code class="${hlmCode}">reset()</code>
+				with
+				<code class="${hlmCode}">inject(BrnDialogDrag)</code>
+				. To set
+				<code class="${hlmCode}">hlmDialogDragDisabled</code>
+				,
+				<code class="${hlmCode}">boundary</code>
+				or
+				<code class="${hlmCode}">keyboardStep</code>
+				, put
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				with its inputs on an element of the component's template that holds the handle and the move button, instead of
+				the host directive; the component then reaches
+				<code class="${hlmCode}">reset()</code>
+				with
+				<code class="${hlmCode}">viewChild(BrnDialogDrag)</code>
+				or with
+				<code class="${hlmCode}">#drag="brnDialogDrag"</code>
+				in its template. Use either the host directive or
+				<code class="${hlmCode}">hlmDialogDrag</code>
+				on an element of the template, not both on one dialog.
+			</p>
+			<spartan-tabs firstTab="Preview" secondTab="Code">
+				<div spartanCodePreview firstTab>
+					<spartan-dialog-draggable />
+				</div>
+				<spartan-code secondTab [code]="_draggableCode()" />
 			</spartan-tabs>
 
 			<h3 id="declarative-usage" spartanH4>Declarative Usage</h3>
@@ -240,6 +323,7 @@ export default class DialogPage {
 	protected readonly _dismissOptionsCode = computed(() => this._snippets()['dismissOptions']);
 	protected readonly _stickyFooterCode = computed(() => this._snippets()['stickyFooter']);
 	protected readonly _scrollableContentCode = computed(() => this._snippets()['scrollableContent']);
+	protected readonly _draggableCode = computed(() => this._snippets()['draggable']);
 	protected readonly _contextMenuCode = computed(() => this._snippets()['contextMenu']);
 	protected readonly _dynamicComponentCode = computed(() => this._snippets()['dynamicComponent']);
 	protected readonly _declarativeCode = computed(() => this._snippets()['declarative']);

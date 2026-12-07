@@ -406,6 +406,34 @@ describe('BrnNavigationMenuContentService overlay lifecycle', () => {
 		expect(overlayHosts()).toBe(0);
 	});
 
+	it('removes the open panel and its overlay when the menu is destroyed', async () => {
+		const view = await render(NavigationMenuSpec);
+		view.fixture.componentInstance.nav().value.set('item1');
+		view.detectChanges();
+		expect(await screen.findByTestId('content1')).toBeInTheDocument();
+
+		view.fixture.destroy();
+
+		expect(screen.queryByTestId('content1')).not.toBeInTheDocument();
+		expect(overlayHosts()).toBe(0);
+	});
+
+	it('removes an open nested panel and its overlay when the parent menu is destroyed', async () => {
+		const view = await render(NestedNavigationMenuSpec);
+		screen.getByTestId('root-trigger').click();
+		await screen.findByTestId('root-content');
+		screen.getByTestId('sub-trigger1').click();
+		await screen.findByTestId('sub-content1');
+		// One overlay for the root trigger and one for each nested trigger.
+		expect(overlayHosts()).toBe(3);
+
+		view.fixture.destroy();
+
+		expect(screen.queryByTestId('root-content')).not.toBeInTheDocument();
+		expect(screen.queryByTestId('sub-content1')).not.toBeInTheDocument();
+		expect(overlayHosts()).toBe(0);
+	});
+
 	it('disposes the previous overlay when setConfig is called again', async () => {
 		const view = await render(NavigationMenuSpec);
 		const service = view.fixture.debugElement

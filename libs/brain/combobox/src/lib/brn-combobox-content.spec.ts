@@ -8,9 +8,21 @@ import { BrnComboboxBaseToken } from './brn-combobox.token';
 	selector: 'brn-combobox-content-host',
 	imports: [BrnComboboxContent],
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	template: `<div brnComboboxContent></div>`,
+	template: `
+		<div brnComboboxContent></div>
+	`,
 })
 class ContentHost {}
+
+@Component({
+	selector: 'brn-combobox-content-with-input-host',
+	imports: [BrnComboboxContent],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnComboboxContent><input type="search" /></div>
+	`,
+})
+class ContentWithInputHost {}
 
 const comboboxStub = () => ({
 	isExpanded: signal(true),
@@ -19,17 +31,29 @@ const comboboxStub = () => ({
 });
 
 describe('BrnComboboxContent', () => {
-	it('prevents mousedown from moving DOM focus off the trigger', async () => {
+	it('prevents mousedown on content from moving DOM focus off the trigger', async () => {
 		const view = await render(ContentHost, {
 			providers: [{ provide: BrnComboboxBaseToken, useValue: comboboxStub() }],
 		});
 
-		const directive = view.fixture.debugElement.query(By.directive(BrnComboboxContent)).injector.get(BrnComboboxContent);
-		const event = new MouseEvent('mousedown', { cancelable: true });
-		const preventDefault = vi.spyOn(event, 'preventDefault');
+		const contentEl = view.fixture.debugElement.query(By.directive(BrnComboboxContent)).nativeElement;
+		const event = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
 
-		directive['onMouseDown'](event);
+		contentEl.dispatchEvent(event);
 
-		expect(preventDefault).toHaveBeenCalledTimes(1);
+		expect(event.defaultPrevented).toBe(true);
+	});
+
+	it('allows mousedown on search inputs inside content', async () => {
+		const view = await render(ContentWithInputHost, {
+			providers: [{ provide: BrnComboboxBaseToken, useValue: comboboxStub() }],
+		});
+
+		const inputEl = view.fixture.debugElement.query(By.css('input')).nativeElement;
+		const event = new MouseEvent('mousedown', { cancelable: true, bubbles: true });
+
+		inputEl.dispatchEvent(event);
+
+		expect(event.defaultPrevented).toBe(false);
 	});
 });

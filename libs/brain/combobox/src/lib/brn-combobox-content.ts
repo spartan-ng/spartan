@@ -9,6 +9,7 @@ import { injectBrnComboboxBase } from './brn-combobox.token';
 		'[attr.data-state]': '_dataState()',
 		'[attr.data-empty]': '_isEmpty() ? "" : null',
 		'[style.--brn-combobox-width.px]': '_comboboxWidth()',
+		'(mousedown)': 'onMouseDown($event)',
 	},
 })
 export class BrnComboboxContent {
@@ -26,4 +27,23 @@ export class BrnComboboxContent {
 	protected readonly _isEmpty = computed(() => !this._combobox.visibleItems());
 
 	protected readonly _comboboxWidth = this._combobox.searchInputWrapperWidth;
+
+	/** Prevent presses (including on the scrollbar) from moving DOM focus off the trigger. */
+	protected onMouseDown(event: MouseEvent): void {
+		if (this._isEditableTarget(event.target)) {
+			return;
+		}
+		event.preventDefault();
+	}
+
+	private _isEditableTarget(target: EventTarget | null): boolean {
+		const node = target as HTMLElement | null;
+		if (!node?.closest) {
+			return false;
+		}
+
+		return !!node.closest(
+			'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
+		);
+	}
 }

@@ -97,10 +97,7 @@ interface RegistryPackageDocument {
 	versions?: Record<string, PackageJson>;
 }
 
-async function fetchEligibleLatestMetadata(
-	dep: string,
-	policy: MinReleaseAgePolicy,
-): Promise<PackageJson | null> {
+async function fetchEligibleLatestMetadata(dep: string, policy: MinReleaseAgePolicy): Promise<PackageJson | null> {
 	const shouldHonorReleaseAge = policy.minAgeMs !== null && !isPackageMinReleaseAgeExcluded(dep, policy);
 
 	if (!shouldHonorReleaseAge) {

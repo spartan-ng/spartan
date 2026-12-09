@@ -52,10 +52,7 @@ function readNpmrc(tree: Tree): Record<string, string[]> {
 
 		const key = match[1].trim();
 		let value = match[2].trim();
-		if (
-			(value.startsWith('"') && value.endsWith('"')) ||
-			(value.startsWith("'") && value.endsWith("'"))
-		) {
+		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
 			value = value.slice(1, -1);
 		}
 
@@ -172,10 +169,7 @@ function parseYamlStringList(content: string, key: string): string[] {
 		}
 
 		let value = itemMatch[1].trim();
-		if (
-			(value.startsWith('"') && value.endsWith('"')) ||
-			(value.startsWith("'") && value.endsWith("'"))
-		) {
+		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
 			value = value.slice(1, -1);
 		}
 
@@ -196,6 +190,11 @@ function matchesExcludePattern(packageName: string, pattern: string): boolean {
 		return packageName === packagePattern;
 	}
 
-	const regex = new RegExp(`^${packagePattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+	const regex = new RegExp(
+		`^${packagePattern
+			.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+			.replace(/\*/g, '.*')
+			.replace(/\?/g, '.')}$`,
+	);
 	return regex.test(packageName);
 }

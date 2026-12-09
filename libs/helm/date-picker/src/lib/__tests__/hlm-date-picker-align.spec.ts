@@ -38,8 +38,15 @@ class DatePickerDefaultAlignHost {
 }
 
 describe('HlmDatePicker popup alignment', () => {
+	beforeEach(() => {
+		// Give the CDK room to honor end/start alignment without opposite-edge fallbacks.
+		vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(2000);
+		vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(2000);
+	});
+
 	afterEach(() => {
 		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+		vi.restoreAllMocks();
 	});
 
 	const openAndMeasure = async (

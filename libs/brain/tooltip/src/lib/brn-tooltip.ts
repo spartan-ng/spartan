@@ -88,6 +88,12 @@ export class BrnTooltip {
 	public readonly showDelay = input<number, number>(this._config.showDelay, { transform: numberAttribute });
 	public readonly hideDelay = input<number, number>(this._config.hideDelay, { transform: numberAttribute });
 	public readonly sideOffset = input<number, NumberInput>(this._config.sideOffset ?? 8, { transform: numberAttribute });
+	public readonly viewportMargin = input<number, NumberInput>(this._config.viewportMargin ?? 8, {
+		transform: numberAttribute,
+	});
+	public readonly flexibleDimensions = input<boolean, boolean>(this._config.flexibleDimensions ?? false, {
+		transform: booleanAttribute,
+	});
 
 	public readonly show = output<void>();
 	public readonly hide = output<void>();
@@ -113,6 +119,8 @@ export class BrnTooltip {
 
 				effect(() => {
 					this.sideOffset();
+					this.viewportMargin();
+					this.flexibleDimensions();
 					untracked(() => this._refreshOverlayPosition());
 				});
 
@@ -200,7 +208,10 @@ export class BrnTooltip {
 		const strategy = this._overlayRef?.getConfig().positionStrategy as FlexibleConnectedPositionStrategy;
 
 		if (strategy) {
-			strategy.withPositions(this._getAllPositions());
+			strategy
+				.withPositions(this._getAllPositions())
+				.withViewportMargin(this.viewportMargin())
+				.withFlexibleDimensions(this.flexibleDimensions());
 		}
 	}
 
@@ -208,7 +219,8 @@ export class BrnTooltip {
 		return this._overlayPositionBuilder
 			.flexibleConnectedTo(this._elementRef)
 			.withPositions(this._getAllPositions())
-			.withViewportMargin(8);
+			.withViewportMargin(this.viewportMargin())
+			.withFlexibleDimensions(this.flexibleDimensions());
 	}
 
 	/** Build [preferred, ...fallbacks] position array for viewport-aware auto-flip. */

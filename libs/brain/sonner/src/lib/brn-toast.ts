@@ -337,7 +337,12 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	ngAfterViewInit() {
 		this._remainingTime = this.toast().duration ?? this.duration() ?? this._config.toastLifetime;
 		this._mounted.set(true);
-		const height = this._toastRef.nativeElement.getBoundingClientRect().height;
+		const element = this._toastRef.nativeElement;
+		const getBoundingClientRect = element.getBoundingClientRect;
+		const height =
+			typeof getBoundingClientRect === 'function'
+				? getBoundingClientRect.call(element).height
+				: element.offsetHeight || 0;
 		this._initialHeight.set(height);
 		this._addHeight({ toastId: this.toast().id, height, position: this._toastPosition() });
 	}

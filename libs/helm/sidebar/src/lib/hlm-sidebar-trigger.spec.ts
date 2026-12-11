@@ -9,6 +9,7 @@ import { provideHlmSidebarConfig } from './hlm-sidebar.token';
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<form>
+			<!-- eslint-disable-next-line @angular-eslint/template/elements-content -- the trigger renders its own icon and label -->
 			<button hlmSidebarTrigger></button>
 		</form>
 	`,

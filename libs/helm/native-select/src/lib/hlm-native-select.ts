@@ -43,6 +43,9 @@ export const HLM_NATIVE_SELECT_VALUE_ACCESSOR = {
 		<select
 			data-slot="native-select"
 			[id]="selectId()"
+			[attr.name]="name()"
+			[attr.autocomplete]="autocomplete()"
+			[required]="required()"
 			[class]="_computedSelectClass()"
 			[attr.data-size]="size()"
 			[attr.aria-invalid]="_ariaInvalid() ? 'true' : null"
@@ -89,6 +92,15 @@ export class HlmNativeSelect implements ControlValueAccessor {
 	);
 
 	public readonly size = input<'sm' | 'default'>('default');
+
+	/** The name of the native select, used when the form is submitted. */
+	public readonly name = input<string | null>(null);
+
+	/** The autocomplete hint of the native select, such as `country` or `bday-month`. */
+	public readonly autocomplete = input<string | null>(null);
+
+	/** Whether a value must be selected before the form can be submitted. */
+	public readonly required = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 
 	public readonly disabled = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 

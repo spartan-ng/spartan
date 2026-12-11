@@ -189,6 +189,41 @@ const cls = hlm("spartan-foo", "", "extra", "");
 `);
 		});
 
+		it('rewrites every element that repeats a spartan class', async () => {
+			const source = `
+<span class="spartan-rtl-flip"></span>
+<span class="spartan-rtl-flip"></span>
+`;
+
+			const result = await applyTransform(source, baseStyleMap);
+
+			expect(result).toMatchInlineSnapshot(`
+"<span class="rtl:rotate-180"></span>
+<span class="rtl:rotate-180"></span>
+"
+`);
+		});
+
+		it('rewrites a spartan class repeated across @if branches of an inline template', async () => {
+			const source = `
+@Component({
+	template: \`
+		@if (link() === undefined) {
+			<ng-icon name="lucideChevronRight" class="spartan-rtl-flip" />
+		} @else {
+			<ng-icon name="lucideChevronRight" class="spartan-rtl-flip" />
+		}
+	\`,
+})
+export class HlmPaginationNext {}
+`;
+
+			const result = await applyTransform(source, baseStyleMap);
+
+			expect(result).not.toContain('class=""');
+			expect(result.match(/class="rtl:rotate-180"/g)).toHaveLength(2);
+		});
+
 		it('replaces spartan-rtl-flip with its tailwind equivalent', async () => {
 			const source = `
 <div class="spartan-rtl-flip"></div>

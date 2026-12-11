@@ -147,7 +147,9 @@ export class BrnAccordion implements AfterContentInit, OnDestroy {
 	private shouldIgnoreEvent(e: KeyboardEvent): boolean {
 		if (e.defaultPrevented) return true; // another handler already acted
 		if (e.ctrlKey || e.metaKey || e.altKey) return true; // let shortcuts through
-		return this.isEditableTarget(e.target); // don't steal from editable/ARIA widgets
+		if (this.isEditableTarget(e.target)) return true; // don't steal from editable/ARIA widgets
+		// only the triggers are navigable, controls inside the content keep their own keys
+		return !this._triggers().some((trigger) => trigger.isTargetOf(e));
 	}
 
 	private preventDefaultEvents(event: KeyboardEvent) {

@@ -88,6 +88,34 @@ describe('Toaster', () => {
 		toastState.reset();
 	});
 
+	it('should render a toast when getBoundingClientRect is unavailable', async () => {
+		const nativeGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+		Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+			configurable: true,
+			get(this: HTMLElement) {
+				if (this.hasAttribute('data-sonner-toast')) {
+					return undefined;
+				}
+
+				return nativeGetBoundingClientRect.bind(this);
+			},
+		});
+
+		try {
+			const { user, trigger, getByText } = await setup({
+				callback: (toastFn) => toastFn.error('You have to be logged in to access this content.'),
+			});
+
+			await user.click(trigger);
+			expect(getByText('You have to be logged in to access this content.')).toBeVisible();
+		} finally {
+			Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+				configurable: true,
+				value: nativeGetBoundingClientRect,
+			});
+		}
+	});
+
 	it('should render a toast', async () => {
 		const { user, trigger, container, getByText } = await setup({
 			callback: (toast) => toast('Hello world'),

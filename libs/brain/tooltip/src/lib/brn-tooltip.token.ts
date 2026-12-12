@@ -9,6 +9,13 @@ export interface BrnTooltipOptions {
 	hideDelay: number;
 	/** Default distance in px between the tooltip and its trigger. */
 	sideOffset?: number;
+	/** Minimum distance in px between the tooltip and the viewport edge. */
+	viewportMargin?: number;
+	/**
+	 * When true, the CDK may resize the overlay to fit the gap beside the trigger. That path
+	 * ignores `viewportMargin` on the start edge, so defaults to false.
+	 */
+	flexibleDimensions?: boolean;
 	/** Default position for tooltips. */
 	position?: BrnTooltipPosition;
 	/** Additional classes for the SVG element in the tooltip arrow. */
@@ -23,6 +30,8 @@ export const defaultOptions: BrnTooltipOptions = {
 	showDelay: 0,
 	hideDelay: 0,
 	sideOffset: 8,
+	viewportMargin: 8,
+	flexibleDimensions: false,
 	svgClasses: '',
 	arrowClasses: () => '',
 	tooltipContentClasses: '',

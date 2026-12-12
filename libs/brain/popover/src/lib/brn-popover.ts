@@ -1,6 +1,6 @@
-import { type NumberInput } from '@angular/cdk/coercion';
+import { type BooleanInput, type NumberInput } from '@angular/cdk/coercion';
 import { type ConnectedPosition } from '@angular/cdk/overlay';
-import { Directive, forwardRef, input, numberAttribute } from '@angular/core';
+import { booleanAttribute, Directive, forwardRef, input, numberAttribute } from '@angular/core';
 import { BrnOverlay, type BrnOverlayDefaultOptions, provideBrnOverlayDefaultOptions } from '@spartan-ng/brain/overlay';
 import {
 	BRN_POPOVER_OVERLAY_DEFAULT_OPTIONS,
@@ -29,6 +29,13 @@ export class BrnPopover extends BrnOverlay {
 	public readonly align = input<BrnPopoverAlign>(this._config.align);
 	public readonly sideOffset = input<number, NumberInput>(this._config.sideOffset, { transform: numberAttribute });
 	public readonly offsetX = input<number, NumberInput>(this._config.offsetX, { transform: numberAttribute });
+	public readonly viewportMargin = input<number, NumberInput>(this._config.viewportMargin, {
+		transform: numberAttribute,
+	});
+	public readonly push = input<boolean, BooleanInput>(this._config.push, { transform: booleanAttribute });
+	public readonly lockedPosition = input<boolean, BooleanInput>(this._config.lockedPosition, {
+		transform: booleanAttribute,
+	});
 
 	protected override getDefaultOptions(): BrnOverlayDefaultOptions {
 		return injectBrnPopoverDefaultOptions();
@@ -69,8 +76,18 @@ export class BrnPopover extends BrnOverlay {
 	protected override getPositionStrategy() {
 		const attachTo = this.getAttachTo();
 		if (!attachTo) return super.getPositionStrategy();
-		// Push stays off, as #955 established: recomputing it on every scroll is what pinned
-		// overlays to the viewport in #943. Falling back to another anchor needs no push.
-		return this._positionBuilder.flexibleConnectedTo(attachTo).withPositions(this.getAttachPositions()).withPush(false);
+		let strategy = this._positionBuilder
+			.flexibleConnectedTo(attachTo)
+			.withPositions(this.getAttachPositions())
+			.withViewportMargin(this.viewportMargin())
+			.withFlexibleDimensions(false);
+		// Push stays off by default, as #955 established: recomputing it on every scroll is what pinned
+		// overlays to the viewport in #943. Opposite-edge fallbacks cover most squeeze cases; opt in via `push`.
+		if (this.push()) {
+			strategy = strategy.withPush(true).withLockedPosition(this.lockedPosition());
+		} else {
+			strategy = strategy.withPush(false);
+		}
+		return strategy;
 	}
 }

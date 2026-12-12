@@ -13,9 +13,11 @@ const flush = async () => {
 	imports: [HlmDatePickerImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<hlm-date-picker [align]="align()">
-			<hlm-date-picker-input style="display: block; width: 400px" />
-		</hlm-date-picker>
+		<div style="display: flex; justify-content: center; width: 100%">
+			<hlm-date-picker [align]="align()">
+				<hlm-date-picker-input style="display: block; width: 400px" />
+			</hlm-date-picker>
+		</div>
 	`,
 })
 class DatePickerAlignHost {
@@ -28,9 +30,11 @@ class DatePickerAlignHost {
 	imports: [HlmDatePickerImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<hlm-date-picker>
-			<hlm-date-picker-input style="display: block; width: 400px" />
-		</hlm-date-picker>
+		<div style="display: flex; justify-content: center; width: 100%">
+			<hlm-date-picker>
+				<hlm-date-picker-input style="display: block; width: 400px" />
+			</hlm-date-picker>
+		</div>
 	`,
 })
 class DatePickerDefaultAlignHost {

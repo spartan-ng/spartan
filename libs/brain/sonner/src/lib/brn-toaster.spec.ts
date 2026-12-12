@@ -88,6 +88,59 @@ describe('Toaster', () => {
 		toastState.reset();
 	});
 
+	it('should render a toast when getBoundingClientRect is unavailable', async () => {
+		const fallbackHeight = 42;
+		const originalGetBoundingClientRect = Object.getOwnPropertyDescriptor(
+			HTMLElement.prototype,
+			'getBoundingClientRect',
+		);
+		const originalOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+		const nativeGetBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+		const nativeOffsetHeightGet = originalOffsetHeight?.get?.bind(HTMLElement.prototype);
+
+		Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
+			configurable: true,
+			get(this: HTMLElement) {
+				if (this.hasAttribute('data-sonner-toast')) {
+					return undefined;
+				}
+
+				return nativeGetBoundingClientRect.bind(this);
+			},
+		});
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+			configurable: true,
+			get(this: HTMLElement) {
+				if (this.hasAttribute('data-sonner-toast')) {
+					return fallbackHeight;
+				}
+
+				return nativeOffsetHeightGet ? nativeOffsetHeightGet.call(this) : 0;
+			},
+		});
+
+		try {
+			const { user, trigger, getByText } = await setup({
+				callback: (toastFn) => toastFn.error('You have to be logged in to access this content.'),
+			});
+
+			await user.click(trigger);
+			expect(getByText('You have to be logged in to access this content.')).toBeVisible();
+			expect(toastState.heights().some((entry) => entry.height === fallbackHeight)).toBe(true);
+		} finally {
+			if (originalGetBoundingClientRect) {
+				Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', originalGetBoundingClientRect);
+			} else {
+				delete (HTMLElement.prototype as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+			}
+			if (originalOffsetHeight) {
+				Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalOffsetHeight);
+			} else {
+				delete (HTMLElement.prototype as { offsetHeight?: unknown }).offsetHeight;
+			}
+		}
+	});
+
 	it('should render a toast', async () => {
 		const { user, trigger, container, getByText } = await setup({
 			callback: (toast) => toast('Hello world'),

@@ -30,7 +30,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Directionality } from '@angular/cdk/bidi';
-import type { NumberInput } from '@angular/cdk/coercion';
+import type { BooleanInput, NumberInput } from '@angular/cdk/coercion';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import { waitForElementAnimations } from '@spartan-ng/brain/core';
 import { of, Subject, Subscription, timer } from 'rxjs';
@@ -91,7 +91,7 @@ export class BrnTooltip {
 	public readonly viewportMargin = input<number, NumberInput>(this._config.viewportMargin ?? 8, {
 		transform: numberAttribute,
 	});
-	public readonly flexibleDimensions = input<boolean, boolean>(this._config.flexibleDimensions ?? false, {
+	public readonly flexibleDimensions = input<boolean, BooleanInput>(this._config.flexibleDimensions ?? false, {
 		transform: booleanAttribute,
 	});
 

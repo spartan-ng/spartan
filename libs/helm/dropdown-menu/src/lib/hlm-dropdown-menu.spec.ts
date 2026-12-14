@@ -161,7 +161,7 @@ it.each(['Enter', 'Space'])('blocks a disabled submit item on %s', async (key) =
 	const { fixture } = await render(DisabledItemHost);
 	const { action, submit } = fixture.componentInstance;
 	const trigger = screen.getByText('Open');
-	trigger.click();
+	await userEvent.click(trigger, { timeout: 4000 });
 
 	const [first, second] = await screen.findAllByRole<HTMLButtonElement>('menuitem');
 	expect(first.type).toBe('submit');

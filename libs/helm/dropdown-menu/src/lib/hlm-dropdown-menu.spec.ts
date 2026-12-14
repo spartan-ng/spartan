@@ -112,9 +112,9 @@ describe('HlmDropdownMenu dynamic side', () => {
 });
 
 @Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem],
 	providers: [Directionality],
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<button [hlmDropdownMenuTrigger]="menu">Open</button>
 		<ng-template #menu>
@@ -152,9 +152,9 @@ it.each(['click', 'Enter'])('navigates past a disabled first item after opening 
 });
 
 @Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem, HlmDropdownMenuSubTrigger],
 	providers: [Directionality],
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<button [hlmDropdownMenuTrigger]="menu">Open</button>
 		<ng-template #menu>

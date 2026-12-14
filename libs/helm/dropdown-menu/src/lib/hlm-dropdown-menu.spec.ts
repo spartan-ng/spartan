@@ -112,6 +112,7 @@ describe('HlmDropdownMenu dynamic side', () => {
 });
 
 @Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem],
 	providers: [Directionality],
 	template: `
@@ -151,6 +152,7 @@ it.each(['click', 'Enter'])('navigates past a disabled first item after opening 
 });
 
 @Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem, HlmDropdownMenuSubTrigger],
 	providers: [Directionality],
 	template: `

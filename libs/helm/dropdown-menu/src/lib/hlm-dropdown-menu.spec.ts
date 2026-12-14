@@ -118,15 +118,18 @@ describe('HlmDropdownMenu dynamic side', () => {
 	template: `
 		<button [hlmDropdownMenuTrigger]="menu">Open</button>
 		<ng-template #menu>
-			<hlm-dropdown-menu>
-				<button hlmDropdownMenuItem disabled (click)="action()" (triggered)="action()"><span>Move up</span></button>
-				<button hlmDropdownMenuItem (triggered)="action()">Move down</button>
-			</hlm-dropdown-menu>
+			<form hlmDropdownMenu (submit)="$event.preventDefault(); submit()">
+				<button type="submit" hlmDropdownMenuItem disabled (click)="action()" (triggered)="action()">
+					<span>Move up</span>
+				</button>
+				<button type="button" hlmDropdownMenuItem (triggered)="action()">Move down</button>
+			</form>
 		</ng-template>
 	`,
 })
 class DisabledItemHost {
 	public readonly action = vi.fn();
+	public readonly submit = vi.fn();
 }
 
 it.each(['click', 'Enter'])('navigates past a disabled first item after opening with %s', async (method) => {
@@ -144,6 +147,7 @@ it.each(['click', 'Enter'])('navigates past a disabled first item after opening 
 	expect(first.getAttribute('aria-disabled')).toBe('true');
 	screen.getByText('Move up').click();
 	expect(fixture.componentInstance.action).not.toHaveBeenCalled();
+	expect(fixture.componentInstance.submit).not.toHaveBeenCalled();
 
 	fireEvent.keyDown(first, { key: 'ArrowDown', keyCode: DOWN_ARROW });
 	expect(document.activeElement).toBe(second);

@@ -1,6 +1,7 @@
+import { Directionality } from '@angular/cdk/bidi';
 import { type BooleanInput } from '@angular/cdk/coercion';
-import { CdkMenuItem } from '@angular/cdk/menu';
-import { booleanAttribute, Directive, HOST_TAG_NAME, inject, input } from '@angular/core';
+import { CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, Renderer2 } from '@angular/core';
 import { classes } from '<%- importAlias %>/utils';
 import { HlmDropdownMenuFocusOnHover } from './hlm-dropdown-menu-focus-on-hover';
 
@@ -17,15 +18,13 @@ import { HlmDropdownMenuFocusOnHover } from './hlm-dropdown-menu-focus-on-hover'
 	],
 	host: {
 		'data-slot': 'dropdown-menu-item',
-		'[attr.disabled]': '_isButton && disabled() ? "" : null',
+		'[attr.disabled]': 'null',
 		'[attr.data-disabled]': 'disabled() ? "" : null',
 		'[attr.data-variant]': 'variant()',
 		'[attr.data-inset]': 'inset() ? "" : null',
 	},
 })
 export class HlmDropdownMenuItem {
-	protected readonly _isButton = inject(HOST_TAG_NAME) === 'button';
-
 	public readonly disabled = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 
 	public readonly variant = input<'default' | 'destructive'>('default');
@@ -35,6 +34,31 @@ export class HlmDropdownMenuItem {
 	});
 
 	constructor() {
+		// Keep disabled items focusable for CDK, but intercept clicks before consumer listeners run.
+		const renderer = inject(Renderer2);
+		const element = inject(ElementRef).nativeElement;
+		const destroyRef = inject(DestroyRef);
+		const blockDisabled = (event: Event) => {
+			if (this.disabled()) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		};
+		destroyRef.onDestroy(renderer.listen(element, 'click', blockDisabled, { capture: true }));
+
+		// Submenu triggers also open directly on hover and keyboard events.
+		if (inject(CdkMenuTrigger, { self: true, optional: true })) {
+			const direction = inject(Directionality);
+			destroyRef.onDestroy(renderer.listen(element, 'mouseenter', blockDisabled, { capture: true }));
+			const onKeydown = (event: KeyboardEvent) => {
+				const forward = direction.value === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+				if (event.key === forward || event.key === 'Enter' || event.key === ' ') {
+					blockDisabled(event);
+				}
+			};
+			destroyRef.onDestroy(renderer.listen(element, 'keydown', onKeydown, { capture: true }));
+		}
+
 		classes(
 			() =>
 				'spartan-dropdown-menu-item group/dropdown-menu-item relative flex w-full cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_ng-icon]:pointer-events-none [&_ng-icon]:shrink-0',

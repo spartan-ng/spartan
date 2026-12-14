@@ -22,11 +22,11 @@ describe('dropdown-menu', () => {
 
 			cy.findByText(/github/i)
 				.parent()
-				.should('not.be.disabled');
+				.should('not.have.attr', 'aria-disabled', 'true');
 
 			cy.findByText(/support/i)
 				.parent()
-				.should('be.disabled');
+				.should('have.attr', 'aria-disabled', 'true');
 		});
 
 		it('click on open button should open, hover over sub menu should open submenu, and click on open button again should close', () => {

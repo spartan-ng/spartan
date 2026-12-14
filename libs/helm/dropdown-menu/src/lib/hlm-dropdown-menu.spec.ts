@@ -1,10 +1,11 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { DOWN_ARROW, ENTER } from '@angular/cdk/keycodes';
+import { DOWN_ARROW, ENTER, ESCAPE, RIGHT_ARROW } from '@angular/cdk/keycodes';
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { MenuSide } from '@spartan-ng/brain/core';
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { HlmDropdownMenu } from './hlm-dropdown-menu';
 import { HlmDropdownMenuItem } from './hlm-dropdown-menu-item';
+import { HlmDropdownMenuSubTrigger } from './hlm-dropdown-menu-sub-trigger';
 import { HlmDropdownMenuTrigger } from './hlm-dropdown-menu-trigger';
 
 // CDK sets transform-origin async on attach and the content reads it one tick later.
@@ -147,4 +148,40 @@ it.each(['click', 'Enter'])('navigates past a disabled first item after opening 
 	expect(document.activeElement).toBe(second);
 	second.click();
 	expect(fixture.componentInstance.action).toHaveBeenCalledTimes(1);
+});
+
+@Component({
+	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem, HlmDropdownMenuSubTrigger],
+	providers: [Directionality],
+	template: `
+		<button [hlmDropdownMenuTrigger]="menu">Open</button>
+		<ng-template #menu>
+			<hlm-dropdown-menu>
+				<button hlmDropdownMenuItem [disabled]="disabled()" [hlmDropdownMenuSubTrigger]="sub">More</button>
+			</hlm-dropdown-menu>
+		</ng-template>
+		<ng-template #sub>
+			<hlm-dropdown-menu><button hlmDropdownMenuItem>Child</button></hlm-dropdown-menu>
+		</ng-template>
+	`,
+})
+class DisabledSubmenuHost {
+	public readonly disabled = signal(true);
+}
+
+it('only opens a submenu when its trigger is enabled', async () => {
+	const { fixture } = await render(DisabledSubmenuHost);
+	screen.getByText('Open').click();
+	const item = await screen.findByText('More');
+	const forward = { key: 'ArrowRight', keyCode: RIGHT_ARROW };
+	fireEvent.keyDown(item, forward);
+	fireEvent.mouseEnter(item);
+	expect(screen.queryByText('Child')).toBeNull();
+
+	fixture.componentInstance.disabled.set(false);
+	fixture.detectChanges();
+	fireEvent.keyDown(item, forward);
+	fireEvent.keyDown(await screen.findByText('Child'), { key: 'Escape', keyCode: ESCAPE });
+	expect(screen.queryByText('Child')).toBeNull();
+	expect(document.activeElement).toBe(item);
 });

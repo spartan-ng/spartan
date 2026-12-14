@@ -1,5 +1,6 @@
+import { Directionality } from '@angular/cdk/bidi';
 import { type BooleanInput } from '@angular/cdk/coercion';
-import { CdkMenuItem } from '@angular/cdk/menu';
+import { CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { booleanAttribute, DestroyRef, Directive, ElementRef, inject, input, Renderer2 } from '@angular/core';
 import { classes } from '@spartan-ng/helm/utils';
 import { HlmDropdownMenuFocusOnHover } from './hlm-dropdown-menu-focus-on-hover';
@@ -34,18 +35,29 @@ export class HlmDropdownMenuItem {
 
 	constructor() {
 		// Keep disabled items focusable for CDK, but intercept clicks before consumer listeners run.
-		const unlisten = inject(Renderer2).listen(
-			inject(ElementRef).nativeElement,
-			'click',
-			(event: MouseEvent) => {
-				if (this.disabled()) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
+		const renderer = inject(Renderer2);
+		const element = inject(ElementRef).nativeElement;
+		const destroyRef = inject(DestroyRef);
+		const blockDisabled = (event: Event) => {
+			if (this.disabled()) {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		};
+		destroyRef.onDestroy(renderer.listen(element, 'click', blockDisabled, { capture: true }));
+
+		// Submenu triggers also open directly on hover and keyboard events.
+		if (inject(CdkMenuTrigger, { self: true, optional: true })) {
+			const direction = inject(Directionality);
+			destroyRef.onDestroy(renderer.listen(element, 'mouseenter', blockDisabled, { capture: true }));
+			const onKeydown = (event: KeyboardEvent) => {
+				const forward = direction.value === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+				if (event.key === forward || event.key === 'Enter' || event.key === ' ') {
+					blockDisabled(event);
 				}
-			},
-			{ capture: true },
-		);
-		inject(DestroyRef).onDestroy(unlisten);
+			};
+			destroyRef.onDestroy(renderer.listen(element, 'keydown', onKeydown, { capture: true }));
+		}
 
 		classes(
 			() =>

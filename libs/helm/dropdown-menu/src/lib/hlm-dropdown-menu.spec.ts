@@ -1,7 +1,8 @@
 import { Directionality } from '@angular/cdk/bidi';
+import { DOWN_ARROW, ENTER } from '@angular/cdk/keycodes';
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { MenuSide } from '@spartan-ng/brain/core';
-import { render, screen } from '@testing-library/angular';
+import { fireEvent, render, screen } from '@testing-library/angular';
 import { HlmDropdownMenu } from './hlm-dropdown-menu';
 import { HlmDropdownMenuItem } from './hlm-dropdown-menu-item';
 import { HlmDropdownMenuTrigger } from './hlm-dropdown-menu-trigger';
@@ -107,4 +108,43 @@ describe('HlmDropdownMenu dynamic side', () => {
 		expect(secondContent.style.transformOrigin).toContain('bottom');
 		expect(secondContent.getAttribute('data-side')).toBe('top');
 	});
+});
+
+@Component({
+	imports: [HlmDropdownMenuTrigger, HlmDropdownMenu, HlmDropdownMenuItem],
+	providers: [Directionality],
+	template: `
+		<button [hlmDropdownMenuTrigger]="menu">Open</button>
+		<ng-template #menu>
+			<hlm-dropdown-menu>
+				<button hlmDropdownMenuItem disabled (click)="action()" (triggered)="action()"><span>Move up</span></button>
+				<button hlmDropdownMenuItem (triggered)="action()">Move down</button>
+			</hlm-dropdown-menu>
+		</ng-template>
+	`,
+})
+class DisabledItemHost {
+	public readonly action = vi.fn();
+}
+
+it.each(['click', 'Enter'])('navigates past a disabled first item after opening with %s', async (method) => {
+	const { fixture } = await render(DisabledItemHost);
+	const trigger = screen.getByText('Open');
+	if (method === 'click') {
+		trigger.click();
+	} else {
+		trigger.focus();
+		fireEvent.keyDown(trigger, { key: 'Enter', keyCode: ENTER });
+	}
+
+	const [first, second] = await screen.findAllByRole('menuitem');
+	expect(document.activeElement).toBe(first);
+	expect(first.getAttribute('aria-disabled')).toBe('true');
+	screen.getByText('Move up').click();
+	expect(fixture.componentInstance.action).not.toHaveBeenCalled();
+
+	fireEvent.keyDown(first, { key: 'ArrowDown', keyCode: DOWN_ARROW });
+	expect(document.activeElement).toBe(second);
+	second.click();
+	expect(fixture.componentInstance.action).toHaveBeenCalledTimes(1);
 });

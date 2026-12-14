@@ -3,6 +3,7 @@ import { DOWN_ARROW, ENTER, ESCAPE, RIGHT_ARROW } from '@angular/cdk/keycodes';
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { MenuSide } from '@spartan-ng/brain/core';
 import { fireEvent, render, screen } from '@testing-library/angular';
+import { userEvent } from '@vitest/browser/context';
 import { HlmDropdownMenu } from './hlm-dropdown-menu';
 import { HlmDropdownMenuItem } from './hlm-dropdown-menu-item';
 import { HlmDropdownMenuSubTrigger } from './hlm-dropdown-menu-sub-trigger';
@@ -118,11 +119,12 @@ describe('HlmDropdownMenu dynamic side', () => {
 	template: `
 		<button [hlmDropdownMenuTrigger]="menu">Open</button>
 		<ng-template #menu>
-			<form hlmDropdownMenu (submit)="$event.preventDefault(); submit()">
+			<form hlmDropdownMenu (submit)="submit(); $event.preventDefault()">
 				<button type="submit" hlmDropdownMenuItem disabled (click)="action()" (triggered)="action()">
 					<span>Move up</span>
 				</button>
 				<button type="button" hlmDropdownMenuItem (triggered)="action()">Move down</button>
+				<button type="submit">Submit</button>
 			</form>
 		</ng-template>
 	`,
@@ -153,6 +155,37 @@ it.each(['click', 'Enter'])('navigates past a disabled first item after opening 
 	expect(document.activeElement).toBe(second);
 	second.click();
 	expect(fixture.componentInstance.action).toHaveBeenCalledTimes(1);
+});
+
+it.each(['Enter', 'Space'])('blocks a disabled submit item on %s', async (key) => {
+	const { fixture } = await render(DisabledItemHost);
+	const { action, submit } = fixture.componentInstance;
+	const trigger = screen.getByText('Open');
+	trigger.click();
+
+	const [first, second] = await screen.findAllByRole<HTMLButtonElement>('menuitem');
+	expect(first.type).toBe('submit');
+	expect(first.form).toBe(screen.getByRole('menu'));
+	expect(first.getAttribute('aria-disabled')).toBe('true');
+	expect(document.activeElement).toBe(first);
+	await userEvent.keyboard(`[${key}]`);
+	expect(action).not.toHaveBeenCalled();
+	expect(submit).not.toHaveBeenCalled();
+
+	// A plain submit button exercises the same form without closing the menu on selection.
+	const control = screen.getByText<HTMLButtonElement>('Submit');
+	expect(control.form).toBe(first.form);
+	control.focus();
+	expect(document.activeElement).toBe(control);
+	await userEvent.keyboard(`[${key}]`);
+	expect(submit).toHaveBeenCalledTimes(1);
+
+	first.focus();
+	await userEvent.keyboard('[ArrowDown]');
+	expect(document.activeElement).toBe(second);
+	await userEvent.keyboard(`[${key}]`);
+	expect(action).toHaveBeenCalledTimes(1);
+	expect(document.activeElement).toBe(trigger);
 });
 
 @Component({

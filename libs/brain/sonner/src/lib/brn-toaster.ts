@@ -90,6 +90,7 @@ import type { Position, Theme, ToasterProps } from './types';
 								[descriptionClass]="toastOptions().descriptionClass ?? ''"
 								[classes]="toastOptions().classes ?? {}"
 								[duration]="toastOptions().duration ?? duration()"
+								[showProgress]="toastOptions().showProgress ?? false"
 								[unstyled]="toastOptions().unstyled ?? false"
 								[actionTemplate]="_action()"
 								[cancelActionTemplate]="_cancelAction()"
@@ -183,8 +184,8 @@ export class BrnSonnerToaster {
 	);
 
 	protected readonly _expanded = linkedSignal({
-		source: this._toasts,
-		computation: (toasts) => toasts.length < 1,
+		source: computed(() => this._toasts().length === 0),
+		computation: () => false,
 	});
 	protected readonly _actualTheme = linkedSignal({
 		source: this.theme,

@@ -3,6 +3,7 @@ import { axe } from '@spartan-ng/brain/testing';
 import { render, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { noop } from 'rxjs';
+import { vi } from 'vitest';
 import { BrnSonnerToaster } from './brn-toaster';
 import { BrnToastAction } from './directives/brn-toast-action';
 import { toast, toastState } from './state';
@@ -14,6 +15,7 @@ export type ToastTestInputs = {
 	callback: ToastFn;
 	theme?: ToasterProps['theme'];
 	closeButton?: ToasterProps['closeButton'];
+	toastOptions?: ToasterProps['toastOptions'];
 };
 
 @Component({
@@ -21,7 +23,7 @@ export type ToastTestInputs = {
 	imports: [BrnSonnerToaster, BrnToastAction],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<brn-sonner-toaster [theme]="theme()" [closeButton]="closeButton()">
+		<brn-sonner-toaster [theme]="theme()" [closeButton]="closeButton()" [toastOptions]="toastOptions()">
 			<ng-template #successIcon>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -59,6 +61,7 @@ export class ToasterTestComponent {
 	public readonly callback = input.required<ToastTestInputs['callback']>();
 	public readonly theme = input<ToasterProps['theme']>('light');
 	public readonly closeButton = input<ToasterProps['closeButton']>(false);
+	public readonly toastOptions = input<ToasterProps['toastOptions']>({});
 
 	onClick() {
 		this.callback()(toast);
@@ -98,6 +101,299 @@ describe('Toaster', () => {
 
 		const toasts = Array.from(container.querySelectorAll('[data-sonner-toast]'));
 		expect(toasts.length).toBe(1);
+		expect(toasts[0].querySelector('[data-sonner-progress]')).toBeNull();
+	});
+
+	it('should honor progress overrides and omit the indicator for toasts without a countdown', async () => {
+		let resolvePromise: (value: string) => void = noop;
+		const { fixture, container, user, trigger, getByText } = await setup({
+			toastOptions: { showProgress: true, duration: Infinity },
+			callback: (toast) => {
+				toast('Persistent by default');
+				toast('Default indicator', { duration: 4000 });
+				toast('Hidden indicator', { duration: 4000, showProgress: false });
+				toast.promise(new Promise<string>((resolve) => (resolvePromise = resolve)), {
+					loading: 'Pending',
+					success: (data) => data,
+					duration: 4000,
+				});
+			},
+		});
+		const progress = (message: string) =>
+			getByText(message).closest('[data-sonner-toast]')?.querySelector('[data-sonner-progress]');
+
+		await user.click(trigger);
+		expect(progress('Default indicator')).toHaveAttribute('aria-hidden', 'true');
+		expect(progress('Persistent by default')).toBeNull();
+		expect(progress('Hidden indicator')).toBeNull();
+		expect(progress('Pending')).toBeNull();
+
+		resolvePromise('Resolved');
+		await waitFor(() => expect(progress('Resolved')).toBeInTheDocument());
+		fixture.componentRef.setInput('toastOptions', { showProgress: false });
+		fixture.detectChanges();
+		expect(container.querySelector('[data-sonner-progress]')).toBeNull();
+		toast('Individual indicator', { showProgress: true });
+		fixture.detectChanges();
+		expect(progress('Individual indicator')).toBeInTheDocument();
+	});
+
+	it('should pause, resume, and reset the progress and auto-close timer together', async () => {
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+
+			const toaster = container.querySelector('[data-sonner-toaster]');
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+			const animationDuration = () => fill?.getAnimations()[0]?.effect?.getTiming().duration;
+			const hover = (type: 'mouseenter' | 'mouseleave') => {
+				toaster?.dispatchEvent(new MouseEvent(type));
+				fixture.detectChanges();
+			};
+
+			expect(animationDuration()).toBe(800);
+			vi.advanceTimersByTime(200);
+			hover('mouseenter');
+			expect(animationDuration()).toBeUndefined();
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			hover('mouseleave');
+			expect(animationDuration()).toBe(600);
+			vi.advanceTimersByTime(100);
+			hover('mouseenter');
+			toast('Updated toast', { id, duration: 1000 });
+			fixture.detectChanges();
+			expect(fill?.style.transform).toBe('scaleX(1)');
+			vi.advanceTimersByTime(1000);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			hover('mouseleave');
+			expect(animationDuration()).toBe(1000);
+			vi.advanceTimersByTime(999);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+			fixture.detectChanges();
+			expect(container.querySelector('[data-sonner-progress]')).toBeNull();
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('should not animate the countdown when reduced motion is enabled', async () => {
+		const matchMedia = window.matchMedia.bind(window);
+		let reducedMotionQuery: MediaQueryList | undefined;
+		vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+			const mediaQuery = matchMedia(query);
+			if (query === '(prefers-reduced-motion: reduce)') reducedMotionQuery = mediaQuery;
+			return mediaQuery;
+		});
+
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+			expect(fill?.getAnimations()).toHaveLength(1);
+
+			vi.advanceTimersByTime(200);
+			reducedMotionQuery?.dispatchEvent(
+				new MediaQueryListEvent('change', { matches: true, media: '(prefers-reduced-motion: reduce)' }),
+			);
+			fixture.detectChanges();
+			expect(fill?.getAnimations()).toHaveLength(0);
+
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		}
+	});
+
+	it('should keep the countdown paused while focus moves within a toast', async () => {
+		const { fixture, trigger, getByRole, getByText } = await setup({ callback: noop, closeButton: true });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', {
+				showProgress: true,
+				duration: 800,
+				onAutoClose,
+				action: { label: 'Undo', onClick: noop },
+			});
+			fixture.detectChanges();
+			const fill = getByText('Timed toast')
+				.closest('[data-sonner-toast]')
+				?.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			vi.advanceTimersByTime(200);
+			getByRole('button', { name: 'Undo' }).focus();
+			fixture.detectChanges();
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			expect(fill?.getAnimations()).toHaveLength(0);
+
+			getByRole('button', { name: 'Close toast' }).focus();
+			fixture.detectChanges();
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			trigger.focus();
+			fixture.detectChanges();
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(600);
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('should resume the countdown when an updated toast removes the focused action', async () => {
+		const { fixture, container, getByRole } = await setup({ callback: noop });
+		const document = container.ownerDocument;
+		let activeElement: Element | null = document.body;
+		Object.defineProperty(document, 'activeElement', { configurable: true, get: () => activeElement });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Timed toast', {
+				showProgress: true,
+				duration: 800,
+				onAutoClose,
+				action: { label: 'Undo', onClick: noop },
+			});
+			fixture.detectChanges();
+			const action = getByRole('button', { name: 'Undo' });
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			activeElement = action;
+			action.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+			fixture.detectChanges();
+			vi.advanceTimersByTime(200);
+
+			toast('Updated toast', { id, action: undefined });
+			activeElement = document.body;
+			fixture.detectChanges();
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(800);
+			vi.advanceTimersByTime(799);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			Reflect.deleteProperty(document, 'activeElement');
+		}
+	});
+
+	it('should preserve a pending dismissal when the toaster is destroyed', async () => {
+		const { fixture } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		let fixtureDestroyed = false;
+		try {
+			const otherId = toast('Other toast', { duration: Infinity });
+			const id = toast('Timed toast', { duration: 100, onAutoClose });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(100);
+			fixture.detectChanges();
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+
+			toast('Updated other toast', { id: otherId });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(199);
+			expect(toastState.toasts().map((toast) => toast.id)).toContain(id);
+			fixture.destroy();
+			fixtureDestroyed = true;
+			expect(toastState.toasts().map((toast) => toast.id)).toEqual([otherId]);
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			if (!fixtureDestroyed) fixture.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('should cancel a pending dismissal when a toast with the same ID is updated', async () => {
+		const { fixture, container, getByText } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Original toast', { duration: 100, onAutoClose });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(100);
+			fixture.detectChanges();
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+
+			const onReplacementAutoClose = vi.fn();
+			toast('Replacement toast', { id, duration: 800, onAutoClose: onReplacementAutoClose });
+			fixture.detectChanges();
+			expect(getByText('Replacement toast')).toBeVisible();
+			vi.advanceTimersByTime(200);
+			fixture.detectChanges();
+			expect(getByText('Replacement toast')).toBeVisible();
+			expect(onReplacementAutoClose).not.toHaveBeenCalled();
+
+			vi.advanceTimersByTime(600);
+			expect(onReplacementAutoClose).toHaveBeenCalledTimes(1);
+			vi.advanceTimersByTime(200);
+			fixture.detectChanges();
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			expect(container.querySelector('[data-sonner-toast]')).toBeNull();
+		}
+	});
+
+	it('should pause the countdown while the document is hidden and resume when visible', async () => {
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		const document = container.ownerDocument;
+		let hidden = false;
+		Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+		const setHidden = (value: boolean) => {
+			hidden = value;
+			document.dispatchEvent(new Event('visibilitychange'));
+			fixture.detectChanges();
+		};
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			vi.advanceTimersByTime(200);
+			setHidden(true);
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			expect(fill?.getAnimations()).toHaveLength(0);
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			setHidden(false);
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(600);
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			Reflect.deleteProperty(document, 'hidden');
+		}
 	});
 
 	it('should render each toast as a list item inside the toaster list', async () => {

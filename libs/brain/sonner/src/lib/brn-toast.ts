@@ -64,7 +64,7 @@ function joinClasses(...classes: (string | undefined)[]): string {
 		'(pointermove)': 'onPointerMove($event)',
 		'(focusin)': '_focused.set(true)',
 		'(focusout)': '_onFocusOut($event)',
-		'(document:visibilitychange)': '_onVisibilityChange()',
+		'(document:visibilitychange)': '_documentHidden.set(_document.hidden)',
 	},
 	template: `
 		@if (_closeButton() && !toast().component) {
@@ -188,7 +188,6 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	protected readonly _heights = computed(() => toastState.heights().filter((h) => h.position === this.position()));
 	protected readonly _removeHeight = toastState.removeHeight;
 	protected readonly _addHeight = toastState.addHeight;
-	protected readonly _dismiss = toastState.dismiss;
 
 	public readonly toast = input.required<ToastProps['toast']>();
 	public readonly index = input.required<ToastProps['index']>();
@@ -228,7 +227,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	private readonly _initialHeight = signal(0);
 
 	private readonly _toastRef = inject<ElementRef<HTMLLIElement>>(ElementRef);
-	private readonly _document = inject(DOCUMENT);
+	protected readonly _document = inject(DOCUMENT);
 	private readonly _reducedMotionQuery = this._document.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
 
 	protected readonly _classes = computed(() => ({
@@ -271,6 +270,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 
 	private _timeoutId: ReturnType<typeof setTimeout> | undefined;
 	private _unmountTimeoutId: ReturnType<typeof setTimeout> | undefined;
+	private _dismissingToast: ToastT | undefined;
 
 	private readonly _effectiveDuration = computed(
 		() => this.toast().duration ?? this.duration() ?? this._config.toastLifetime,
@@ -279,7 +279,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 		() => this._effectiveDuration() !== Infinity && !(this.toast().promise && this._toastType() === 'loading'),
 	);
 	protected readonly _focused = signal(false);
-	private readonly _documentHidden = signal(this._document.hidden);
+	protected readonly _documentHidden = signal(this._document.hidden);
 	private readonly _prefersReducedMotion = signal(this._reducedMotionQuery?.matches ?? false);
 	private readonly _paused = computed(
 		() => this.expanded() || this.interacting() || this._focused() || this._documentHidden(),
@@ -287,9 +287,8 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	private readonly _progressFill = viewChild<ElementRef<HTMLDivElement>>('progressFill');
 	protected readonly _showProgress = computed(
 		() =>
-			(this.toast().showProgress ?? this.showProgress() ?? false) &&
+			!!(this.toast().showProgress ?? this.showProgress()) &&
 			this._isTimed() &&
-			Number.isFinite(this._effectiveDuration()) &&
 			this._effectiveDuration() > 0 &&
 			!this._removed(),
 	);
@@ -341,8 +340,20 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 		afterRenderEffect((onCleanup) => {
 			const toast = this.toast();
 			const duration = this._effectiveDuration();
-			if (!previousToast || !Object.is(duration, previousDuration) || (toast !== previousToast && toast.updated)) {
+			const updated = toast !== previousToast && toast.updated;
+			const replacesDismissingToast = this._dismissingToast !== undefined && this._dismissingToast !== toast;
+			this._focused.set(this._toastRef.nativeElement.contains(this._document.activeElement));
+
+			if (!previousToast || !Object.is(duration, previousDuration) || updated || replacesDismissingToast) {
 				remainingTime = duration;
+			}
+			if (replacesDismissingToast) {
+				clearTimeout(this._unmountTimeoutId);
+				this._dismissingToast = undefined;
+				this._removed.set(false);
+				this._swipeOut.set(false);
+				this._swiping.set(false);
+				this._addHeight({ toastId: toast.id, height: this._initialHeight(), position: this._toastPosition() });
 			}
 			previousToast = toast;
 			previousDuration = duration;
@@ -354,8 +365,8 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 			const startedAt = performance.now();
 			if (!paused) {
 				this._timeoutId = setTimeout(() => {
-					this.toast().onAutoClose?.(this.toast());
 					this.deleteToast();
+					toast.onAutoClose?.(toast);
 				}, remainingTime);
 			}
 
@@ -397,15 +408,12 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 		this._reducedMotionQuery?.removeEventListener('change', this._onReducedMotionChange);
 		clearTimeout(this._timeoutId);
 		clearTimeout(this._unmountTimeoutId);
+		if (this._dismissingToast) toastState.dismissToast(this._dismissingToast);
 		this._removeHeight(this.toast().id);
 	}
 
 	protected _onFocusOut(event: FocusEvent) {
 		this._focused.set(this._toastRef.nativeElement.contains(event.relatedTarget as Node | null));
-	}
-
-	protected _onVisibilityChange() {
-		this._documentHidden.set(this._document.hidden);
 	}
 
 	private readonly _onReducedMotionChange = ({ matches }: MediaQueryListEvent) => {
@@ -418,11 +426,9 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 		this._removed.set(true);
 		this._offsetBeforeRemove.set(this._offset());
 
-		this._removeHeight(this.toast().id);
-
-		this._unmountTimeoutId = setTimeout(() => {
-			this._dismiss(this.toast().id);
-		}, this._config.timeBeforeUnmount);
+		const toast = (this._dismissingToast = this.toast());
+		this._removeHeight(toast.id);
+		this._unmountTimeoutId = setTimeout(() => toastState.dismissToast(toast), this._config.timeBeforeUnmount);
 	}
 
 	onPointerDown(event: PointerEvent) {

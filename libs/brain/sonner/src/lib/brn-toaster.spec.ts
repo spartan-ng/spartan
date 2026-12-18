@@ -262,6 +262,103 @@ describe('Toaster', () => {
 		}
 	});
 
+	it('should resume the countdown when an updated toast removes the focused action', async () => {
+		const { fixture, container, getByRole } = await setup({ callback: noop });
+		const document = container.ownerDocument;
+		let activeElement: Element | null = document.body;
+		Object.defineProperty(document, 'activeElement', { configurable: true, get: () => activeElement });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Timed toast', {
+				showProgress: true,
+				duration: 800,
+				onAutoClose,
+				action: { label: 'Undo', onClick: noop },
+			});
+			fixture.detectChanges();
+			const action = getByRole('button', { name: 'Undo' });
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			activeElement = action;
+			action.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+			fixture.detectChanges();
+			vi.advanceTimersByTime(200);
+
+			toast('Updated toast', { id, action: undefined });
+			activeElement = document.body;
+			fixture.detectChanges();
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(800);
+			vi.advanceTimersByTime(799);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			Reflect.deleteProperty(document, 'activeElement');
+		}
+	});
+
+	it('should preserve a pending dismissal when the toaster is destroyed', async () => {
+		const { fixture } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		let fixtureDestroyed = false;
+		try {
+			const otherId = toast('Other toast', { duration: Infinity });
+			const id = toast('Timed toast', { duration: 100, onAutoClose });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(100);
+			fixture.detectChanges();
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+
+			toast('Updated other toast', { id: otherId });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(199);
+			expect(toastState.toasts().map((toast) => toast.id)).toContain(id);
+			fixture.destroy();
+			fixtureDestroyed = true;
+			expect(toastState.toasts().map((toast) => toast.id)).toEqual([otherId]);
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			if (!fixtureDestroyed) fixture.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('should cancel a pending dismissal when a toast with the same ID is updated', async () => {
+		const { fixture, container, getByText } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Original toast', { duration: 100, onAutoClose });
+			fixture.detectChanges();
+			vi.advanceTimersByTime(100);
+			fixture.detectChanges();
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+
+			const onReplacementAutoClose = vi.fn();
+			toast('Replacement toast', { id, duration: 800, onAutoClose: onReplacementAutoClose });
+			fixture.detectChanges();
+			expect(getByText('Replacement toast')).toBeVisible();
+			vi.advanceTimersByTime(200);
+			fixture.detectChanges();
+			expect(getByText('Replacement toast')).toBeVisible();
+			expect(onReplacementAutoClose).not.toHaveBeenCalled();
+
+			vi.advanceTimersByTime(600);
+			expect(onReplacementAutoClose).toHaveBeenCalledTimes(1);
+			vi.advanceTimersByTime(200);
+			fixture.detectChanges();
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			expect(container.querySelector('[data-sonner-toast]')).toBeNull();
+		}
+	});
+
 	it('should pause the countdown while the document is hidden and resume when visible', async () => {
 		const { fixture, container } = await setup({ callback: noop });
 		const onAutoClose = vi.fn();

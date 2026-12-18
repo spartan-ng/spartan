@@ -7,6 +7,10 @@ function createToastState() {
 	const toasts = signal<ToastT[]>([]);
 	const heights = signal<HeightT[]>([]);
 
+	function dismissToast(toast: ToastT) {
+		toasts.update((prev) => (prev.includes(toast) ? prev.filter((current) => current !== toast) : prev));
+	}
+
 	function addToast(data: ToastT) {
 		toasts.update((prev) => [data, ...prev]);
 	}
@@ -39,7 +43,8 @@ function createToastState() {
 							type,
 							updated: true,
 						};
-					} else return { ...toast, updated: false };
+					}
+					return toast;
 				}),
 			);
 		} else {
@@ -172,6 +177,7 @@ function createToastState() {
 		create,
 		addToast,
 		dismiss,
+		dismissToast,
 		message,
 		error,
 		success,

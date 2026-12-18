@@ -186,6 +186,83 @@ describe('Toaster', () => {
 		}
 	});
 
+	it('should keep the countdown paused while focus moves within a toast', async () => {
+		const { fixture, trigger, getByRole, getByText } = await setup({ callback: noop, closeButton: true });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', {
+				showProgress: true,
+				duration: 800,
+				onAutoClose,
+				action: { label: 'Undo', onClick: noop },
+			});
+			fixture.detectChanges();
+			const fill = getByText('Timed toast')
+				.closest('[data-sonner-toast]')
+				?.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			vi.advanceTimersByTime(200);
+			getByRole('button', { name: 'Undo' }).focus();
+			fixture.detectChanges();
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			expect(fill?.getAnimations()).toHaveLength(0);
+
+			getByRole('button', { name: 'Close toast' }).focus();
+			fixture.detectChanges();
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			trigger.focus();
+			fixture.detectChanges();
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(600);
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+		}
+	});
+
+	it('should pause the countdown while the document is hidden and resume when visible', async () => {
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		const document = container.ownerDocument;
+		let hidden = false;
+		Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+		const setHidden = (value: boolean) => {
+			hidden = value;
+			document.dispatchEvent(new Event('visibilitychange'));
+			fixture.detectChanges();
+		};
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+
+			vi.advanceTimersByTime(200);
+			setHidden(true);
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			expect(fill?.getAnimations()).toHaveLength(0);
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			setHidden(false);
+			expect(fill?.getAnimations()[0]?.effect?.getTiming().duration).toBe(600);
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			Reflect.deleteProperty(document, 'hidden');
+		}
+	});
+
 	it('should render each toast as a list item inside the toaster list', async () => {
 		const { user, trigger, container } = await setup({
 			callback: (toast) => {

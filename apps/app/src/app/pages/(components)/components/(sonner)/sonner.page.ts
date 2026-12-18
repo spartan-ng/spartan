@@ -95,7 +95,8 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">toastOptions</code>
 				as shown below. Set
 				<code class="${hlmCode}">showProgress</code>
-				on an individual toast to override that default.
+				on an individual toast to override that default. Both the countdown bar and auto-dismiss timer pause while the
+				toast contains keyboard focus or the tab is hidden.
 			</p>
 			<spartan-code class="mt-6" [code]="_progressTemplate" />
 			<spartan-code class="mt-6" [code]="_progressExample" />

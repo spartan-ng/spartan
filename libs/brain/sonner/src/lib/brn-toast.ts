@@ -5,6 +5,7 @@ import {
 	ChangeDetectionStrategy,
 	Component,
 	computed,
+	DOCUMENT,
 	effect,
 	ElementRef,
 	inject,
@@ -61,6 +62,9 @@ function joinClasses(...classes: (string | undefined)[]): string {
 		'(pointerdown)': 'onPointerDown($event)',
 		'(pointerup)': 'onPointerUp()',
 		'(pointermove)': 'onPointerMove($event)',
+		'(focusin)': '_focused.set(true)',
+		'(focusout)': '_onFocusOut($event)',
+		'(document:visibilitychange)': '_onVisibilityChange()',
 	},
 	template: `
 		@if (_closeButton() && !toast().component) {
@@ -224,6 +228,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	private readonly _initialHeight = signal(0);
 
 	private readonly _toastRef = inject<ElementRef<HTMLLIElement>>(ElementRef);
+	private readonly _document = inject(DOCUMENT);
 
 	protected readonly _classes = computed(() => ({
 		...defaultClasses,
@@ -272,7 +277,11 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	private readonly _isTimed = computed(
 		() => this._effectiveDuration() !== Infinity && !(this.toast().promise && this._toastType() === 'loading'),
 	);
-	private readonly _paused = computed(() => this.expanded() || this.interacting());
+	protected readonly _focused = signal(false);
+	private readonly _documentHidden = signal(this._document.hidden);
+	private readonly _paused = computed(
+		() => this.expanded() || this.interacting() || this._focused() || this._documentHidden(),
+	);
 	private readonly _progressFill = viewChild<ElementRef<HTMLDivElement>>('progressFill');
 	protected readonly _showProgress = computed(
 		() =>
@@ -384,6 +393,14 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 		clearTimeout(this._timeoutId);
 		clearTimeout(this._unmountTimeoutId);
 		this._removeHeight(this.toast().id);
+	}
+
+	protected _onFocusOut(event: FocusEvent) {
+		this._focused.set(this._toastRef.nativeElement.contains(event.relatedTarget as Node | null));
+	}
+
+	protected _onVisibilityChange() {
+		this._documentHidden.set(this._document.hidden);
 	}
 
 	deleteToast() {

@@ -3,6 +3,7 @@ import { axe } from '@spartan-ng/brain/testing';
 import { render, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { noop } from 'rxjs';
+import { vi } from 'vitest';
 import { BrnSonnerToaster } from './brn-toaster';
 import { BrnToastAction } from './directives/brn-toast-action';
 import { toast, toastState } from './state';
@@ -14,6 +15,7 @@ export type ToastTestInputs = {
 	callback: ToastFn;
 	theme?: ToasterProps['theme'];
 	closeButton?: ToasterProps['closeButton'];
+	toastOptions?: ToasterProps['toastOptions'];
 };
 
 @Component({
@@ -21,7 +23,7 @@ export type ToastTestInputs = {
 	imports: [BrnSonnerToaster, BrnToastAction],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<brn-sonner-toaster [theme]="theme()" [closeButton]="closeButton()">
+		<brn-sonner-toaster [theme]="theme()" [closeButton]="closeButton()" [toastOptions]="toastOptions()">
 			<ng-template #successIcon>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -59,6 +61,7 @@ export class ToasterTestComponent {
 	public readonly callback = input.required<ToastTestInputs['callback']>();
 	public readonly theme = input<ToasterProps['theme']>('light');
 	public readonly closeButton = input<ToasterProps['closeButton']>(false);
+	public readonly toastOptions = input<ToasterProps['toastOptions']>({});
 
 	onClick() {
 		this.callback()(toast);
@@ -98,6 +101,89 @@ describe('Toaster', () => {
 
 		const toasts = Array.from(container.querySelectorAll('[data-sonner-toast]'));
 		expect(toasts.length).toBe(1);
+		expect(toasts[0].querySelector('[data-sonner-progress]')).toBeNull();
+	});
+
+	it('should honor progress overrides and omit the indicator for toasts without a countdown', async () => {
+		let resolvePromise: (value: string) => void = noop;
+		const { fixture, container, user, trigger, getByText } = await setup({
+			toastOptions: { showProgress: true, duration: Infinity },
+			callback: (toast) => {
+				toast('Persistent by default');
+				toast('Default indicator', { duration: 4000 });
+				toast('Hidden indicator', { duration: 4000, showProgress: false });
+				toast.promise(new Promise<string>((resolve) => (resolvePromise = resolve)), {
+					loading: 'Pending',
+					success: (data) => data,
+					duration: 4000,
+				});
+			},
+		});
+		const progress = (message: string) =>
+			getByText(message).closest('[data-sonner-toast]')?.querySelector('[data-sonner-progress]');
+
+		await user.click(trigger);
+		expect(progress('Default indicator')).toHaveAttribute('aria-hidden', 'true');
+		expect(progress('Persistent by default')).toBeNull();
+		expect(progress('Hidden indicator')).toBeNull();
+		expect(progress('Pending')).toBeNull();
+
+		resolvePromise('Resolved');
+		await waitFor(() => expect(progress('Resolved')).toBeInTheDocument());
+		fixture.componentRef.setInput('toastOptions', { showProgress: false });
+		fixture.detectChanges();
+		expect(container.querySelector('[data-sonner-progress]')).toBeNull();
+		toast('Individual indicator', { showProgress: true });
+		fixture.detectChanges();
+		expect(progress('Individual indicator')).toBeInTheDocument();
+	});
+
+	it('should pause, resume, and reset the progress and auto-close timer together', async () => {
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			const id = toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+
+			const toaster = container.querySelector('[data-sonner-toaster]');
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+			const animationDuration = () => fill?.getAnimations()[0]?.effect?.getTiming().duration;
+			const hover = (type: 'mouseenter' | 'mouseleave') => {
+				toaster?.dispatchEvent(new MouseEvent(type));
+				fixture.detectChanges();
+			};
+
+			expect(animationDuration()).toBe(800);
+			vi.advanceTimersByTime(200);
+			hover('mouseenter');
+			expect(animationDuration()).toBeUndefined();
+			expect(fill?.style.transform).toBe('scaleX(0.75)');
+			vi.advanceTimersByTime(800);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			hover('mouseleave');
+			expect(animationDuration()).toBe(600);
+			vi.advanceTimersByTime(100);
+			hover('mouseenter');
+			toast('Updated toast', { id, duration: 1000 });
+			fixture.detectChanges();
+			expect(fill?.style.transform).toBe('scaleX(1)');
+			vi.advanceTimersByTime(1000);
+			expect(onAutoClose).not.toHaveBeenCalled();
+
+			hover('mouseleave');
+			expect(animationDuration()).toBe(1000);
+			vi.advanceTimersByTime(999);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+			fixture.detectChanges();
+			expect(container.querySelector('[data-sonner-progress]')).toBeNull();
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+		}
 	});
 
 	it('should render each toast as a list item inside the toaster list', async () => {

@@ -12,6 +12,7 @@ import {
 	linkedSignal,
 	type OnDestroy,
 	signal,
+	viewChild,
 } from '@angular/core';
 import { defaultClasses, injectBrnSonnerToasterConfig } from './brn-toaster.token';
 import { BrnToastAction } from './directives/brn-toast-action';
@@ -169,6 +170,11 @@ function joinClasses(...classes: (string | undefined)[]): string {
 				}
 			}
 		}
+		@if (_showProgress()) {
+			<div data-sonner-progress aria-hidden="true">
+				<div #progressFill></div>
+			</div>
+		}
 	`,
 })
 export class BrnSonnerToast implements AfterViewInit, OnDestroy {
@@ -192,6 +198,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	public readonly cancelButtonStyle = input<ToastProps['cancelButtonStyle']>();
 	public readonly actionButtonStyle = input<ToastProps['actionButtonStyle']>();
 	public readonly duration = input<ToastProps['duration']>(this._config.toastLifetime);
+	public readonly showProgress = input<ToastProps['showProgress']>(false);
 	public readonly descriptionClass = input<ToastProps['descriptionClass']>('');
 	public readonly classes = input<ToastProps['classes']>({});
 	public readonly unstyled = input<ToastProps['unstyled']>(false);
@@ -243,8 +250,6 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 			Math.round(heightIndex * this._config.gap + toastsHeightBefore),
 	});
 
-	private _closeTimerStartTimeRef = 0;
-	private _lastCloseTimerStartTimeRef = 0;
 	private _pointerStartRef: { x: number; y: number } | null = null;
 
 	protected readonly _coords = computed(() => this._toastPosition().split('-'));
@@ -259,11 +264,23 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	protected readonly _disabled = computed(() => this._toastType() === 'loading');
 
 	private _timeoutId: ReturnType<typeof setTimeout> | undefined;
-	private _remainingTime = 0;
+	private _unmountTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
-	private readonly _isPromiseLoadingOrInfiniteDuration = computed(
+	private readonly _effectiveDuration = computed(
+		() => this.toast().duration ?? this.duration() ?? this._config.toastLifetime,
+	);
+	private readonly _isTimed = computed(
+		() => this._effectiveDuration() !== Infinity && !(this.toast().promise && this._toastType() === 'loading'),
+	);
+	private readonly _paused = computed(() => this.expanded() || this.interacting());
+	private readonly _progressFill = viewChild<ElementRef<HTMLDivElement>>('progressFill');
+	protected readonly _showProgress = computed(
 		() =>
-			(this.toast().promise && this._toastType() === 'loading') || this.toast().duration === Number.POSITIVE_INFINITY,
+			(this.toast().showProgress ?? this.showProgress() ?? false) &&
+			this._isTimed() &&
+			Number.isFinite(this._effectiveDuration()) &&
+			this._effectiveDuration() > 0 &&
+			!this._removed(),
 	);
 
 	protected readonly _toastClasses = computed(() =>
@@ -304,27 +321,49 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	);
 
 	constructor() {
-		effect(() => {
-			if (this.toast().updated) {
-				// if the toast has been updated after the initial render,
-				// we want to reset the timer and set the remaining time to the
-				// new duration
-				clearTimeout(this._timeoutId);
-				this._remainingTime = this.toast().duration ?? this.duration() ?? this._config.toastLifetime;
-				this.startTimer();
-			}
-		});
+		let previousToast: ToastT | undefined;
+		let previousDuration: number | undefined;
+		let remainingTime = 0;
 
 		afterRenderEffect((onCleanup) => {
-			if (!this._isPromiseLoadingOrInfiniteDuration()) {
-				if (this.expanded() || this.interacting()) {
-					this.pauseTimer();
-				} else {
-					this.startTimer();
+			const toast = this.toast();
+			const duration = this._effectiveDuration();
+			if (!previousToast || !Object.is(duration, previousDuration) || (toast !== previousToast && toast.updated)) {
+				remainingTime = duration;
+			}
+			previousToast = toast;
+			previousDuration = duration;
+
+			if (this._removed() || !this._isTimed()) return;
+
+			const paused = this._paused();
+			const fill = this._progressFill()?.nativeElement;
+			const startedAt = performance.now();
+			if (!paused) {
+				this._timeoutId = setTimeout(() => {
+					this.toast().onAutoClose?.(this.toast());
+					this.deleteToast();
+				}, remainingTime);
+			}
+
+			let animation: Animation | undefined;
+			if (fill) {
+				// The fill and auto-dismiss timeout start from the same remaining time.
+				const transform = `scaleX(${remainingTime / duration})`;
+				fill.style.transform = transform;
+				if (!paused) {
+					animation = fill.animate([{ transform }, { transform: 'scaleX(0)' }], {
+						duration: remainingTime,
+						fill: 'forwards',
+					});
 				}
 			}
 
-			onCleanup(() => clearTimeout(this._timeoutId));
+			onCleanup(() => {
+				animation?.cancel();
+				clearTimeout(this._timeoutId);
+				if (!paused) remainingTime = Math.max(0, remainingTime - (performance.now() - startedAt));
+			});
 		});
 
 		effect(() => {
@@ -335,7 +374,6 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	}
 
 	ngAfterViewInit() {
-		this._remainingTime = this.toast().duration ?? this.duration() ?? this._config.toastLifetime;
 		this._mounted.set(true);
 		const height = this._toastRef.nativeElement.getBoundingClientRect().height;
 		this._initialHeight.set(height);
@@ -344,42 +382,21 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 
 	ngOnDestroy() {
 		clearTimeout(this._timeoutId);
+		clearTimeout(this._unmountTimeoutId);
 		this._removeHeight(this.toast().id);
 	}
 
 	deleteToast() {
+		if (this._removed()) return;
+		clearTimeout(this._timeoutId);
 		this._removed.set(true);
 		this._offsetBeforeRemove.set(this._offset());
 
 		this._removeHeight(this.toast().id);
 
-		setTimeout(() => {
+		this._unmountTimeoutId = setTimeout(() => {
 			this._dismiss(this.toast().id);
 		}, this._config.timeBeforeUnmount);
-	}
-
-	// If toast's duration changes, it will be out of sync with the
-	// remainingAtTimeout, so we know we need to restart the timer
-	// with the new duration
-
-	// Pause the timer on each hover
-	pauseTimer() {
-		if (this._lastCloseTimerStartTimeRef < this._closeTimerStartTimeRef) {
-			// Get the elapsed time since the timer started
-			const elapsedTime = new Date().getTime() - this._closeTimerStartTimeRef;
-			this._remainingTime = this._remainingTime - elapsedTime;
-		}
-
-		this._lastCloseTimerStartTimeRef = new Date().getTime();
-	}
-
-	startTimer() {
-		this._closeTimerStartTimeRef = new Date().getTime();
-		// Let the toast know it has started
-		this._timeoutId = setTimeout(() => {
-			this.toast().onAutoClose?.(this.toast());
-			this.deleteToast();
-		}, this._remainingTime);
 	}
 
 	onPointerDown(event: PointerEvent) {

@@ -229,6 +229,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 
 	private readonly _toastRef = inject<ElementRef<HTMLLIElement>>(ElementRef);
 	private readonly _document = inject(DOCUMENT);
+	private readonly _reducedMotionQuery = this._document.defaultView?.matchMedia('(prefers-reduced-motion: reduce)');
 
 	protected readonly _classes = computed(() => ({
 		...defaultClasses,
@@ -279,6 +280,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	);
 	protected readonly _focused = signal(false);
 	private readonly _documentHidden = signal(this._document.hidden);
+	private readonly _prefersReducedMotion = signal(this._reducedMotionQuery?.matches ?? false);
 	private readonly _paused = computed(
 		() => this.expanded() || this.interacting() || this._focused() || this._documentHidden(),
 	);
@@ -330,6 +332,8 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	);
 
 	constructor() {
+		this._reducedMotionQuery?.addEventListener('change', this._onReducedMotionChange);
+
 		let previousToast: ToastT | undefined;
 		let previousDuration: number | undefined;
 		let remainingTime = 0;
@@ -360,7 +364,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 				// The fill and auto-dismiss timeout start from the same remaining time.
 				const transform = `scaleX(${remainingTime / duration})`;
 				fill.style.transform = transform;
-				if (!paused) {
+				if (!paused && !this._prefersReducedMotion()) {
 					animation = fill.animate([{ transform }, { transform: 'scaleX(0)' }], {
 						duration: remainingTime,
 						fill: 'forwards',
@@ -390,6 +394,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	}
 
 	ngOnDestroy() {
+		this._reducedMotionQuery?.removeEventListener('change', this._onReducedMotionChange);
 		clearTimeout(this._timeoutId);
 		clearTimeout(this._unmountTimeoutId);
 		this._removeHeight(this.toast().id);
@@ -402,6 +407,10 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	protected _onVisibilityChange() {
 		this._documentHidden.set(this._document.hidden);
 	}
+
+	private readonly _onReducedMotionChange = ({ matches }: MediaQueryListEvent) => {
+		this._prefersReducedMotion.set(matches);
+	};
 
 	deleteToast() {
 		if (this._removed()) return;

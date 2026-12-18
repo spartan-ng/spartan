@@ -186,6 +186,42 @@ describe('Toaster', () => {
 		}
 	});
 
+	it('should not animate the countdown when reduced motion is enabled', async () => {
+		const matchMedia = window.matchMedia.bind(window);
+		let reducedMotionQuery: MediaQueryList | undefined;
+		vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+			const mediaQuery = matchMedia(query);
+			if (query === '(prefers-reduced-motion: reduce)') reducedMotionQuery = mediaQuery;
+			return mediaQuery;
+		});
+
+		const { fixture, container } = await setup({ callback: noop });
+		const onAutoClose = vi.fn();
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+		try {
+			toast('Timed toast', { showProgress: true, duration: 800, onAutoClose });
+			fixture.detectChanges();
+			const fill = container.querySelector<HTMLElement>('[data-sonner-progress] > div');
+			expect(fill?.getAnimations()).toHaveLength(1);
+
+			vi.advanceTimersByTime(200);
+			reducedMotionQuery?.dispatchEvent(
+				new MediaQueryListEvent('change', { matches: true, media: '(prefers-reduced-motion: reduce)' }),
+			);
+			fixture.detectChanges();
+			expect(fill?.getAnimations()).toHaveLength(0);
+
+			vi.advanceTimersByTime(599);
+			expect(onAutoClose).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(onAutoClose).toHaveBeenCalledTimes(1);
+		} finally {
+			fixture.destroy();
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		}
+	});
+
 	it('should keep the countdown paused while focus moves within a toast', async () => {
 		const { fixture, trigger, getByRole, getByText } = await setup({ callback: noop, closeButton: true });
 		const onAutoClose = vi.fn();

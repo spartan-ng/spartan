@@ -17,7 +17,17 @@ import { classes, hlm } from '@spartan-ng/helm/utils';
 	hostDirectives: [
 		{
 			directive: BrnCalendar,
-			inputs: ['min', 'max', 'disabled', 'date', 'dateDisabled', 'weekStartsOn', 'highlightDays', 'defaultFocusedDate'],
+			inputs: [
+				'min',
+				'max',
+				'disabled',
+				'date',
+				'allowDeselect',
+				'dateDisabled',
+				'weekStartsOn',
+				'highlightDays',
+				'defaultFocusedDate',
+			],
 			outputs: ['dateChange'],
 		},
 	],

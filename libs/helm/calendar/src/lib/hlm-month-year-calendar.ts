@@ -15,7 +15,7 @@ import { classes, hlm } from '@spartan-ng/helm/utils';
 	hostDirectives: [
 		{
 			directive: BrnMonthYearCalendar,
-			inputs: ['min', 'max', 'disabled', 'date', 'defaultFocusedDate', 'view'],
+			inputs: ['min', 'max', 'disabled', 'date', 'allowDeselect', 'defaultFocusedDate', 'view'],
 			outputs: ['dateChange'],
 		},
 	],

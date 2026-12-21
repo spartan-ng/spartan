@@ -25,6 +25,8 @@ import type { ClassValue } from 'cn';
 			[duration]="duration()"
 			[visibleToasts]="visibleToasts()"
 			[closeButton]="closeButton()"
+			[closeButtonAriaLabel]="closeButtonAriaLabel()"
+			[containerAriaLabel]="containerAriaLabel()"
 			[toastOptions]="_computedToastOptions()"
 			[offset]="offset()"
 			[style]="userStyle()"
@@ -88,6 +90,8 @@ export class HlmToaster {
 	public readonly closeButton = input<ToasterProps['closeButton'], BooleanInput>(false, {
 		transform: booleanAttribute,
 	});
+	public readonly closeButtonAriaLabel = input<ToasterProps['closeButtonAriaLabel']>('Close toast');
+	public readonly containerAriaLabel = input<ToasterProps['containerAriaLabel']>('Notifications');
 	public readonly toastOptions = input<ToasterProps['toastOptions']>({});
 
 	protected readonly _computedToastOptions = computed(() => {

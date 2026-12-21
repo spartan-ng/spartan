@@ -45,7 +45,7 @@ import type { Position, Theme, ToasterProps } from './types';
 			screen readers do not announce content inserted together with its live region.
 		-->
 		<section
-			[attr.aria-label]="'Notifications ' + _hotKeyLabel()"
+			[attr.aria-label]="containerAriaLabel() + ' ' + _hotKeyLabel()"
 			[tabIndex]="-1"
 			aria-live="polite"
 			aria-atomic="false"
@@ -80,6 +80,7 @@ import type { Position, Theme, ToasterProps } from './types';
 								[invert]="invert()"
 								[visibleToasts]="visibleToasts()"
 								[closeButton]="closeButton()"
+								[closeButtonAriaLabel]="closeButtonAriaLabel()"
 								[interacting]="_interacting()"
 								[position]="pos"
 								[expandByDefault]="expand()"
@@ -163,6 +164,8 @@ export class BrnSonnerToaster {
 	public readonly closeButton = input<ToasterProps['closeButton'], BooleanInput>(false, {
 		transform: booleanAttribute,
 	});
+	public readonly closeButtonAriaLabel = input<ToasterProps['closeButtonAriaLabel']>('Close toast');
+	public readonly containerAriaLabel = input<ToasterProps['containerAriaLabel']>('Notifications');
 	public readonly toastOptions = input<ToasterProps['toastOptions']>({});
 	public readonly offset = input<ToasterProps['offset']>(null);
 	public readonly userClass = input('', { alias: 'class' });

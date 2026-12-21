@@ -376,12 +376,13 @@ describe('Toaster', () => {
 	});
 
 	it('should label the region and the close button in English by default', async () => {
-		const { user, trigger, container } = await setup({
-			callback: (toast) => toast('Hello world'),
-			closeButton: true,
+		const { container } = await render(`<brn-sonner-toaster closeButton />`, {
+			imports: [BrnSonnerToaster],
+			providers: [provideZonelessChangeDetection()],
 		});
 
-		await user.click(trigger);
+		toast('Hello world');
+		await waitFor(() => expect(container.querySelector('[data-close-button]')).not.toBeNull());
 		expect(container.querySelector('section')).toHaveAttribute('aria-label', 'Notifications alt+T');
 		expect(container.querySelector('[data-close-button]')).toHaveAttribute('aria-label', 'Close toast');
 	});

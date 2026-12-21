@@ -16,6 +16,15 @@ class TestHost {
 	};
 }
 
+@Component({
+	imports: [BrnButton],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<button brnButton disabled>Click me</button>
+	`,
+})
+class NativeButtonHost {}
+
 describe('BrnButton', () => {
 	it('should render and have default tabindex=0 and not have disabled class', async () => {
 		const { container } = await render(TestHost);
@@ -75,15 +84,26 @@ describe('BrnButton', () => {
 		const button = container.querySelector('a')!;
 		expect(button.getAttribute('tabindex')).toBe(null);
 		expect(button.dataset['disabled']).toBe(undefined);
+		expect(button.getAttribute('aria-disabled')).toBe(null);
 
 		await rerender({ componentProperties: { disabled: true } });
 		fixture.detectChanges();
 		expect(button.getAttribute('tabindex')).toBe('-1');
 		expect(button.dataset['disabled']).toBe('true');
+		expect(button.getAttribute('aria-disabled')).toBe('true');
 
 		await rerender({ componentProperties: { disabled: false } });
 		fixture.detectChanges();
 		expect(button.getAttribute('tabindex')).toBe(null);
 		expect(button.dataset['disabled']).toBe(undefined);
+		expect(button.getAttribute('aria-disabled')).toBe(null);
+	});
+
+	it('should rely on the native disabled attribute for a button element', async () => {
+		const { container } = await render(NativeButtonHost);
+
+		const button = container.querySelector('button')!;
+		expect(button.disabled).toBe(true);
+		expect(button.getAttribute('aria-disabled')).toBe(null);
 	});
 });

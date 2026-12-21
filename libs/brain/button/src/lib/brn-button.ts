@@ -10,6 +10,7 @@ import { filter } from 'rxjs/operators';
 	host: {
 		'[attr.tabindex]': 'disabled() ? -1 : undefined',
 		'[attr.disabled]': '!_isAnchor && disabled() || null',
+		'[attr.aria-disabled]': '_isAnchor && disabled() || null',
 		'[attr.data-disabled]': 'disabled() || null',
 	},
 })

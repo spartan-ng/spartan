@@ -46,6 +46,26 @@ describe('BrnDialogService', () => {
 		expect(dialog.state()).toBe('closed');
 	});
 
+	it('closes a dialog on history navigation by default', () => {
+		const dialog = TestBed.inject(BrnDialogService).open(DialogContent);
+
+		window.dispatchEvent(new PopStateEvent('popstate'));
+
+		expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+		dialog.forceClose();
+	});
+
+	it('keeps a dialog open on history navigation when closeOnNavigation is false', () => {
+		const dialog = TestBed.inject(BrnDialogService).open(DialogContent, undefined, undefined, {
+			closeOnNavigation: false,
+		});
+
+		window.dispatchEvent(new PopStateEvent('popstate'));
+
+		expect(document.querySelector('.cdk-overlay-pane')).not.toBeNull();
+		expect(dialog.state()).toBe('open');
+	});
+
 	it('closes only the top dialog when the backdrop of a stacked dialog is clicked', () => {
 		const service = TestBed.inject(BrnDialogService);
 		const below = service.open(DialogContent);

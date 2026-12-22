@@ -13,6 +13,7 @@ export const defaultOptions: BrnDialogDefaultOptions = {
 	autoFocus: 'first-tabbable',
 	backdropClass: '',
 	closeOnOutsidePointerEvents: true,
+	closeOnNavigation: true,
 	disableClose: false,
 	hasBackdrop: true,
 	panelClass: '',

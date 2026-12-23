@@ -42,12 +42,16 @@ export function getTooltipSideOffset(position: BrnTooltipPosition, sideOffset: n
 	}
 }
 
-/** Fallback order for each preferred position when it doesn't fit in the viewport. */
+/**
+ * Fallback order for each preferred position when it doesn't fit in the viewport.
+ * Only the opposite side, so the tooltip never jumps to a perpendicular side of the trigger; the CDK
+ * overlay pushes it along the cross axis to keep it in the viewport instead.
+ */
 export const BRN_TOOLTIP_FALLBACK_POSITIONS: Record<BrnTooltipPosition, BrnTooltipPosition[]> = {
-	top: ['bottom', 'right', 'left'],
-	bottom: ['top', 'right', 'left'],
-	left: ['right', 'top', 'bottom'],
-	right: ['left', 'top', 'bottom'],
+	top: ['bottom'],
+	bottom: ['top'],
+	left: ['right'],
+	right: ['left'],
 };
 
 /** Map a resolved CDK ConnectedPosition back to a BrnTooltipPosition, or null if no match. */

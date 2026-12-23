@@ -49,7 +49,10 @@ export class BrnSliderTrack {
 
 		const pointerPosition = this._getPointerPosition(event);
 		const value = this._getValueFromPointer(pointerPosition);
-		const closestIndex = getClosestValueIndex(this._slider.normalizedValue(), value);
+		const closestIndex = getClosestValueIndex(this._slider.normalizedValue(), value, [
+			this._slider.min(),
+			this._slider.max(),
+		]);
 
 		if (isTrack || isRange) {
 			this._slider.setValue(value, closestIndex);
@@ -169,9 +172,14 @@ export class BrnSliderTrack {
 	}
 }
 
-function getClosestValueIndex(values: number[], nextValue: number): number {
+function getClosestValueIndex(values: number[], nextValue: number, [min, max]: [number, number]): number {
 	if (values.length === 1) return 0;
 	const distances = values.map((value) => Math.abs(value - nextValue));
 	const closestDistance = Math.min(...distances);
-	return distances.indexOf(closestDistance);
+	const index = distances.indexOf(closestDistance);
+
+	// When thumbs share a value, pick the one that is free to move towards the pointer.
+	const value = values[index];
+	const movesUp = value < max && (nextValue >= value || value === min);
+	return movesUp ? values.lastIndexOf(value) : index;
 }

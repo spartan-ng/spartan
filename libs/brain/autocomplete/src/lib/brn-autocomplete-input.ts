@@ -106,8 +106,8 @@ export class BrnAutocompleteInput<T> {
 	}
 
 	protected onKeyDown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			// prevent form submission if inside a form
+		if (event.key === 'Enter' && this._isExpanded()) {
+			// prevent form submission if inside a form while the popup is open
 			event.preventDefault();
 
 			this._autocomplete.selectActiveItem();

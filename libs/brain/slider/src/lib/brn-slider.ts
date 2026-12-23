@@ -272,12 +272,16 @@ export class BrnSlider implements ControlValueAccessor, OnInit {
 		this.mutableDisabled.set(isDisabled);
 	}
 
-	writeValue(value: number[]): void {
-		if (!Array.isArray(value)) return;
-
+	writeValue(value: number[] | null): void {
 		if (this.ngControl instanceof NgModel && !this._onChange) {
 			// Avoid phantom call for ngModel
 			// https://github.com/angular/angular/issues/14988#issuecomment-2946355465
+			return;
+		}
+
+		if (!Array.isArray(value)) {
+			// Keep the thumb count, so that resetting the form does not turn a range slider into a single one.
+			this.value.update((current) => (current.length ? current.map(() => this.min()) : [this.min()]));
 			return;
 		}
 
@@ -301,7 +305,7 @@ export class BrnSlider implements ControlValueAccessor, OnInit {
 			const gap = this.minStepsBetweenThumbs() * this.step();
 			const lowerBound = atIndex > 0 ? Math.max(this.min(), currentValue[atIndex - 1] + gap) : this.min();
 			const upperBound =
-				atIndex < currentValue.length - 1 ? Math.min(this.max(), currentValue[atIndex + 1] - gap) : this.max();
+				atIndex < currentValue.length - 1 ? Math.max(this.min(), currentValue[atIndex + 1] - gap) : this.max();
 			value = clamp(value, [lowerBound, upperBound]);
 		}
 

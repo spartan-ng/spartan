@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { BrnPopover, BrnPopoverContent, provideBrnPopoverDefaultOptions } from '@spartan-ng/brain/popover';
-import { render, screen } from '@testing-library/angular';
+import { render, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { BrnAutocomplete } from './brn-autocomplete';
 import { BrnAutocompleteContent } from './brn-autocomplete-content';
@@ -65,5 +65,73 @@ describe('BrnAutocomplete disabled while open', () => {
 		expect(host.value()).toBe('apple');
 		expect(host.onChange).not.toHaveBeenCalled();
 		expect(orange).toHaveAttribute('aria-disabled', 'true');
+	});
+});
+
+@Component({
+	imports: [
+		BrnPopover,
+		BrnPopoverContent,
+		BrnAutocomplete,
+		BrnAutocompleteContent,
+		BrnAutocompleteItem,
+		BrnAutocompleteList,
+		BrnAutocompleteInput,
+	],
+	providers: [provideBrnPopoverDefaultOptions({ role: null })],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<form (submit)="onSubmit($event)">
+			<div brnPopover brnAutocomplete>
+				<input brnAutocompleteInput aria-label="Fruit" />
+				<ng-template brnPopoverContent>
+					<div brnAutocompleteContent>
+						<div brnAutocompleteList>
+							<div brnAutocompleteItem value="apple">Apple</div>
+							<div brnAutocompleteItem value="orange">Orange</div>
+						</div>
+					</div>
+				</ng-template>
+			</div>
+			<button type="submit">Save</button>
+		</form>
+	`,
+})
+class AutocompleteFormHost {
+	public readonly onSubmit = vi.fn((event: Event) => event.preventDefault());
+}
+
+describe('BrnAutocompleteInput Enter inside a form', () => {
+	it('submits the form when the popup is closed', async () => {
+		const view = await render(AutocompleteFormHost);
+		const host = view.fixture.componentInstance;
+		const user = userEvent.setup();
+		const input = screen.getByRole('combobox');
+
+		await user.click(input);
+		expect(input).toHaveAttribute('aria-expanded', 'false');
+		await user.keyboard('{Enter}');
+
+		expect(host.onSubmit).toHaveBeenCalledTimes(1);
+	});
+
+	it('does not submit the form when the popup is open', async () => {
+		const view = await render(AutocompleteFormHost);
+		const host = view.fixture.componentInstance;
+		const user = userEvent.setup();
+		const input = screen.getByRole('combobox');
+
+		await user.click(input);
+		await user.keyboard('{ArrowDown}');
+		await screen.findByRole('option', { name: 'Apple' });
+		expect(input).toHaveAttribute('aria-expanded', 'true');
+		await user.keyboard('{Enter}');
+
+		expect(host.onSubmit).not.toHaveBeenCalled();
+		await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+
+		await user.keyboard('{Enter}');
+
+		expect(host.onSubmit).toHaveBeenCalledTimes(1);
 	});
 });

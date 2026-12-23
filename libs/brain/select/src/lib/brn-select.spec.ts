@@ -7,6 +7,7 @@ import { BrnSelect } from './brn-select';
 import { BrnSelectContent } from './brn-select-content';
 import { BrnSelectItem } from './brn-select-item';
 import { BrnSelectList } from './brn-select-list';
+import { BrnSelectScrollUp } from './brn-select-scroll-up';
 import { BrnSelectTrigger } from './brn-select-trigger';
 
 @Component({
@@ -92,13 +93,18 @@ class SelectTriggerWrapper {}
 					brnSelectContent
 					data-testid="panel"
 					style="position: relative; overflow-y: auto"
+					[style.height]="height()"
 					[style.max-height]="maxHeight()"
 				>
-					<div brnSelectList>
-						@for (item of items(); track item) {
-							<div brnSelectItem style="height: 30px" [value]="item">Item {{ item }}</div>
-						}
-					</div>
+					@if (showList()) {
+						<div brnSelectList>
+							@for (item of items(); track item) {
+								<div brnSelectItem style="height: 30px" [value]="item">Item {{ item }}</div>
+							}
+						</div>
+					} @else {
+						<div [style.height.px]="loadingHeight()">Loading</div>
+					}
 				</div>
 			</ng-template>
 		</div>
@@ -107,10 +113,55 @@ class SelectTriggerWrapper {}
 class ScrollableSelectHost {
 	public readonly value = signal<number | null>(null);
 	public readonly offsetTop = signal(0);
+	public readonly height = signal<string | null>(null);
+	public readonly showList = signal(true);
+	public readonly loadingHeight = signal(30);
 	public readonly maxHeight = signal<string | null>('100px');
 	public readonly items = signal(range(2));
 	public readonly content = viewChild(BrnSelectContent);
 	public readonly popover = viewChild.required(BrnPopover);
+}
+
+@Component({
+	imports: [
+		BrnPopover,
+		BrnPopoverContent,
+		BrnSelect,
+		BrnSelectContent,
+		BrnSelectItem,
+		BrnSelectList,
+		BrnSelectScrollUp,
+		SelectTriggerWrapper,
+	],
+	providers: [provideBrnPopoverDefaultOptions({ role: null })],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		<div brnPopover brnSelect>
+			<brn-select-trigger-wrapper />
+			<ng-template brnPopoverContent>
+				<div
+					#content="brnSelectContent"
+					brnSelectContent
+					data-testid="panel"
+					style="position: relative; height: 200px; overflow-y: auto"
+				>
+					<div
+						brnSelectScrollUp
+						style="position: sticky; top: 0; height: 24px"
+						[style.display]="content.showScrollUp() ? 'block' : 'none'"
+					></div>
+					<div brnSelectList>
+						@for (item of items; track item) {
+							<div brnSelectItem style="height: 30px" [value]="item">Item {{ item }}</div>
+						}
+					</div>
+				</div>
+			</ng-template>
+		</div>
+	`,
+})
+class ScrollUpButtonHost {
+	public readonly items = range(30);
 }
 
 function range(count: number): number[] {
@@ -151,6 +202,118 @@ describe('BrnSelect scroll state', () => {
 
 		host.items.set(range(2));
 		await vi.waitFor(() => expect(host.content()?.showScrollDown()).toBe(false));
+	});
+
+	it('updates scroll buttons when a list is added after opening a fixed-height panel', async () => {
+		const { host, panel } = await openSelect((host) => {
+			host.height.set('100px');
+			host.showList.set(false);
+			host.items.set(range(20));
+		});
+		expect(host.content()?.showScrollDown()).toBe(false);
+
+		host.showList.set(true);
+		await vi.waitFor(() => expect(host.content()?.showScrollDown()).toBe(true));
+		expect(panel.clientHeight).toBe(100);
+		expect(panel.scrollTop).toBe(0);
+	});
+
+	it('unobserves a removed list and measures its replacement without moving the scroll position', async () => {
+		const unobserve = vi.spyOn(ResizeObserver.prototype, 'unobserve');
+		const { host, panel } = await openSelect((host) => {
+			host.height.set('100px');
+			host.items.set(range(20));
+			// Keep the selected option in view at the offset used below. The key manager independently
+			// reveals the selection when new items are registered.
+			host.value.set(4);
+		});
+		const originalList = screen.getByRole('listbox');
+
+		panel.scrollTop = 60;
+		await vi.waitFor(() => expect(host.content()?.showScrollUp()).toBe(true));
+
+		// Keep the panel scrollable while the list is absent, so the browser can retain the offset.
+		host.loadingHeight.set(600);
+		host.showList.set(false);
+		await vi.waitFor(() => expect(unobserve).toHaveBeenCalledWith(originalList));
+		expect(panel.scrollTop).toBe(60);
+
+		host.showList.set(true);
+		const replacement = await screen.findByRole('listbox');
+		expect(replacement).not.toBe(originalList);
+		await settle();
+		expect(panel.scrollTop).toBe(60);
+
+		host.items.set(range(3));
+		await vi.waitFor(() => expect(host.content()?.showScrollDown()).toBe(false));
+		host.items.set(range(20));
+		await vi.waitFor(() => expect(host.content()?.showScrollDown()).toBe(true));
+	});
+
+	it('keeps an upward step when the pane style changes before the scroll event', async () => {
+		const { host, panel } = await openSelect((host) => host.items.set(range(20)));
+		panel.scrollTop = 60;
+		await vi.waitFor(() => expect(host.content()?.showScrollUp()).toBe(true));
+
+		host.content()?.scrollUp(vi.fn());
+		expect(panel.scrollTop).toBe(52);
+		panel.closest<HTMLElement>('.cdk-overlay-pane')!.style.setProperty('--test-reposition', '1');
+		await settle();
+
+		expect(panel.scrollTop).toBe(52);
+	});
+
+	it('restores a downward step when the overlay repositions before the scroll event', async () => {
+		await page.viewport(400, 300);
+		const { host, panel } = await openSelect((host) => {
+			host.items.set(range(8));
+			host.maxHeight.set(null);
+			host.offsetTop.set(60);
+		});
+		panel.scrollTop = 10;
+		await vi.waitFor(() => expect(host.content()?.showScrollUp()).toBe(true));
+
+		host.content()?.scrollDown(vi.fn());
+		expect(panel.scrollTop).toBe(18);
+		host.popover().updatePosition();
+		await settle();
+
+		expect(panel.scrollTop).toBe(18);
+	});
+
+	it('keeps the clamped position when options grow before the overlay observer runs', async () => {
+		const { host, panel, view } = await openSelect((host) => host.items.set(range(5)));
+		panel.scrollTop = panel.scrollHeight - panel.clientHeight;
+		await vi.waitFor(() => expect(host.content()?.showScrollDown()).toBe(false));
+		const bottom = panel.scrollTop;
+		expect(bottom).toBe(50);
+
+		host.content()?.scrollBy(20);
+		expect(panel.scrollTop).toBe(bottom);
+
+		host.items.set(range(10));
+		view.detectChanges();
+		expect(panel.scrollHeight - panel.clientHeight).toBeGreaterThan(bottom + 20);
+		panel.closest<HTMLElement>('.cdk-overlay-pane')!.style.setProperty('--test-reposition', '1');
+		await settle();
+
+		expect(panel.scrollTop).toBe(bottom);
+	});
+
+	it('compensates for the scroll up button only once when it appears', async () => {
+		await render(ScrollUpButtonHost);
+		await userEvent.setup().click(screen.getByRole('combobox'));
+		const panel = await screen.findByTestId('panel');
+		await settle();
+		const option = screen.getByRole('option', { name: 'Item 5' });
+		const top = option.getBoundingClientRect().top;
+
+		panel.scrollTop = 40;
+		await settle();
+
+		// The 24px button pushes the options down, so the offset grows by as much to keep them in place.
+		expect(panel.scrollTop).toBe(64);
+		expect(option.getBoundingClientRect().top).toBe(top - 40);
 	});
 
 	it('updates when the panel height changes', async () => {
@@ -217,12 +380,22 @@ describe('BrnSelect scroll state', () => {
 	it('stops observing when the panel closes', async () => {
 		const observe = vi.spyOn(ResizeObserver.prototype, 'observe');
 		const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+		const observeMutations = vi.spyOn(MutationObserver.prototype, 'observe');
+		const disconnectMutations = vi.spyOn(MutationObserver.prototype, 'disconnect');
 		const { user, panel } = await openSelect();
 
 		const observer = observe.mock.contexts[observe.mock.calls.findIndex(([element]) => element === panel)];
 		expect(observer).toBeDefined();
+		const listObserver =
+			observeMutations.mock.contexts[
+				observeMutations.mock.calls.findIndex(([target, options]) => target === panel && options?.childList)
+			];
+		expect(listObserver).toBeDefined();
 
 		await user.keyboard('{Escape}');
-		await vi.waitFor(() => expect(disconnect.mock.contexts).toContain(observer));
+		await vi.waitFor(() => {
+			expect(disconnect.mock.contexts).toContain(observer);
+			expect(disconnectMutations.mock.contexts).toContain(listObserver);
+		});
 	});
 });

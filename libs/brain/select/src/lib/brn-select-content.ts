@@ -55,6 +55,13 @@ export class BrnSelectContent {
 		let frame = 0;
 		let revealed = false;
 
+		const scheduleCheck = () => {
+			// Showing a scroll button can resize the observed elements, so wait for the next frame to avoid
+			// "ResizeObserver loop completed with undelivered notifications".
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => this._checkScroll());
+		};
+
 		const observer = new ResizeObserver(() => {
 			// The active option can be scrolled into view before the overlay limits the panel height. Reveal it
 			// again on the first notification, but not later, so the user's scroll position doesn't jump.
@@ -64,19 +71,28 @@ export class BrnSelectContent {
 				this._scrollTop = content.scrollTop;
 			}
 
-			// Showing a scroll button can resize the observed elements, so wait for the next frame to avoid
-			// "ResizeObserver loop completed with undelivered notifications".
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => this._checkScroll());
+			scheduleCheck();
 		});
 
 		observer.observe(content);
 
 		// Once the panel has reached its maximum height, new options only resize the list.
-		const list = content.querySelector('[role="listbox"]');
+		let list = content.querySelector('[role="listbox"]');
 		if (list) observer.observe(list);
 
+		const listObserver = new MutationObserver(() => {
+			const nextList = content.querySelector('[role="listbox"]');
+			if (nextList === list) return;
+
+			if (list) observer.unobserve(list);
+			list = nextList;
+			if (list) observer.observe(list);
+			scheduleCheck();
+		});
+		listObserver.observe(content, { childList: true, subtree: true });
+
 		this._destroyRef.onDestroy(() => {
+			listObserver.disconnect();
 			observer.disconnect();
 			cancelAnimationFrame(frame);
 		});
@@ -112,17 +128,21 @@ export class BrnSelectContent {
 	}
 
 	public scrollBy(top: number) {
-		this._scrollTop += top;
-		this._elementRef.nativeElement.scrollTop = this._scrollTop;
+		const content = this._elementRef.nativeElement;
+		// Scroll anchoring may already have moved the content, so start from the last known position.
+		content.scrollTop = this._scrollTop + top;
+		this._scrollTop = content.scrollTop;
 	}
 
 	public scrollDown(stop: () => void) {
-		this._elementRef.nativeElement.scrollBy({
+		const content = this._elementRef.nativeElement;
+		content.scrollBy({
 			top: SCROLLBY_PIXEL,
 			behavior: 'auto',
 		});
 
-		const { scrollTop, scrollHeight, clientHeight } = this._elementRef.nativeElement;
+		const { scrollTop, scrollHeight, clientHeight } = content;
+		this._scrollTop = scrollTop;
 		const maxScroll = scrollHeight - clientHeight;
 
 		if (Math.ceil(scrollTop) >= maxScroll) {
@@ -131,12 +151,14 @@ export class BrnSelectContent {
 	}
 
 	public scrollUp(stop: () => void) {
-		this._elementRef.nativeElement.scrollBy({
+		const content = this._elementRef.nativeElement;
+		content.scrollBy({
 			top: -SCROLLBY_PIXEL,
 			behavior: 'auto',
 		});
 
-		if (this._elementRef.nativeElement.scrollTop === 0) {
+		this._scrollTop = content.scrollTop;
+		if (this._scrollTop === 0) {
 			stop();
 		}
 	}

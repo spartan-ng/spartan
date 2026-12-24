@@ -189,8 +189,8 @@ export class BrnSonnerToaster {
 		source: this.theme,
 		computation: (newTheme) => this.getActualTheme(newTheme),
 	});
-	private readonly _pressedPointerId = signal<number | null>(null);
-	protected readonly _interacting = computed(() => this._pressedPointerId() !== null);
+	private readonly _pressedPointerIds = signal<ReadonlySet<number>>(new Set());
+	protected readonly _interacting = computed(() => this._pressedPointerIds().size > 0);
 
 	/** internal **/
 	public readonly direction = this._dir.valueSignal;
@@ -270,7 +270,7 @@ export class BrnSonnerToaster {
 		const isNotDismissible = event.target instanceof HTMLElement && event.target.dataset['dismissible'] === 'false';
 
 		if (isNotDismissible) return;
-		this._pressedPointerId.set(event.pointerId);
+		this._pressedPointerIds.update((ids) => new Set(ids).add(event.pointerId));
 	}
 
 	handleMouseLeave() {
@@ -299,8 +299,9 @@ export class BrnSonnerToaster {
 	};
 
 	private readonly handlePointerEnd = (event: PointerEvent) => {
-		if (event.pointerId !== this._pressedPointerId()) return;
-		this._pressedPointerId.set(null);
+		if (!this._pressedPointerIds().has(event.pointerId)) return;
+		this._pressedPointerIds.update((ids) => new Set([...ids].filter((id) => id !== event.pointerId)));
+		if (this._interacting()) return;
 
 		// The list ignores a mouseleave while a toast is pressed, so collapse it when released elsewhere.
 		if (!(event.target instanceof Element && event.target.closest('[data-sonner-toaster]'))) {

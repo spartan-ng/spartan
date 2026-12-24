@@ -423,8 +423,8 @@ describe('Toaster', () => {
 	});
 
 	describe('when a pressed toast never receives the pointerup', () => {
-		const press = (element: Element | null | undefined) =>
-			element?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+		const press = (element: Element | null | undefined, pointerId = 1) =>
+			element?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId }));
 		const releaseOutside = (pointerId = 1) =>
 			document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId }));
 
@@ -483,6 +483,24 @@ describe('Toaster', () => {
 			await sleep(600);
 			expect(queryByText('Pressed')).not.toBeNull();
 			releaseOutside();
+
+			await waitFor(() => expect(queryByText('Pressed')).toBeNull());
+		});
+
+		it.each([
+			[1, 2],
+			[2, 1],
+		])('should keep toasts open until both pointers are released, pointer %i first', async (first, second) => {
+			const { container, findByText, queryByText } = await setup({ callback: noop });
+
+			toast('Pressed', { duration: 300 });
+			press((await findByText('Pressed')).closest('[data-sonner-toast]'), 1);
+			// a toast captures the pointer, which throws for the id of a made-up one, so press the list
+			press(container.querySelector('[data-sonner-toaster]'), 2);
+			releaseOutside(first);
+			await sleep(600);
+			expect(queryByText('Pressed')).not.toBeNull();
+			releaseOutside(second);
 
 			await waitFor(() => expect(queryByText('Pressed')).toBeNull());
 		});

@@ -70,7 +70,6 @@ import type { Position, Theme, ToasterProps } from './types';
 						(mousemove)="_expanded.set(true)"
 						(mouseleave)="handleMouseLeave()"
 						(pointerdown)="handlePointerDown($event)"
-						(pointerup)="_interacting.set(false)"
 					>
 						@for (toast of _toasts() | toastFilter: $index : pos; track toast.id) {
 							<li
@@ -190,7 +189,8 @@ export class BrnSonnerToaster {
 		source: this.theme,
 		computation: (newTheme) => this.getActualTheme(newTheme),
 	});
-	protected readonly _interacting = signal(false);
+	private readonly _pressedPointerIds = signal<ReadonlySet<number>>(new Set());
+	protected readonly _interacting = computed(() => this._pressedPointerIds().size > 0);
 
 	/** internal **/
 	public readonly direction = this._dir.valueSignal;
@@ -226,6 +226,11 @@ export class BrnSonnerToaster {
 		afterNextRender(() => {
 			this._document.addEventListener('keydown', this.handleKeydown);
 
+			// A pressed toast can be removed before the pointer is released, so the list may never receive
+			// the event. Capture it, as the element under the pointer may stop its propagation.
+			this._document.addEventListener('pointerup', this.handlePointerEnd, true);
+			this._document.addEventListener('pointercancel', this.handlePointerEnd, true);
+
 			// matchMedia returns a new MediaQueryList on every call, so the listener has to be
 			// removed from the same list it was added to.
 			const prefersDark = this._window?.matchMedia('(prefers-color-scheme: dark)');
@@ -233,6 +238,8 @@ export class BrnSonnerToaster {
 
 			destroyRef.onDestroy(() => {
 				this._document.removeEventListener('keydown', this.handleKeydown);
+				this._document.removeEventListener('pointerup', this.handlePointerEnd, true);
+				this._document.removeEventListener('pointercancel', this.handlePointerEnd, true);
 				prefersDark?.removeEventListener('change', this.handleThemePreferenceChange);
 			});
 		});
@@ -259,11 +266,11 @@ export class BrnSonnerToaster {
 		}
 	}
 
-	handlePointerDown(event: MouseEvent) {
+	handlePointerDown(event: PointerEvent) {
 		const isNotDismissible = event.target instanceof HTMLElement && event.target.dataset['dismissible'] === 'false';
 
 		if (isNotDismissible) return;
-		this._interacting.set(true);
+		this._pressedPointerIds.update((ids) => new Set(ids).add(event.pointerId));
 	}
 
 	handleMouseLeave() {
@@ -287,6 +294,17 @@ export class BrnSonnerToaster {
 			event.code === 'Escape' &&
 			(this._document.activeElement === listRef || listRef.contains(this._document.activeElement))
 		) {
+			this._expanded.set(false);
+		}
+	};
+
+	private readonly handlePointerEnd = (event: PointerEvent) => {
+		if (!this._pressedPointerIds().has(event.pointerId)) return;
+		this._pressedPointerIds.update((ids) => new Set([...ids].filter((id) => id !== event.pointerId)));
+		if (this._interacting()) return;
+
+		// The list ignores a mouseleave while a toast is pressed, so collapse it when released elsewhere.
+		if (!(event.target instanceof Element && event.target.closest('[data-sonner-toaster]'))) {
 			this._expanded.set(false);
 		}
 	};

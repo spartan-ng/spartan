@@ -91,9 +91,13 @@ export class BrnAutocompleteInput<T> {
 			this._el.nativeElement.value = valueLabel ?? '';
 		});
 
+		let firstSearch = true;
 		effect(() => {
 			const search = this._autocomplete.search();
-			if (this._el.nativeElement.value !== search) {
+			// On the first run an empty search must not erase the label of an initial value.
+			const keepLabel = firstSearch && search === '';
+			firstSearch = false;
+			if (!keepLabel && this._el.nativeElement.value !== search) {
 				this._el.nativeElement.value = search;
 			}
 		});

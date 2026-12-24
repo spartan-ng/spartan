@@ -45,7 +45,8 @@ export function getTooltipSideOffset(position: BrnTooltipPosition, sideOffset: n
 /**
  * Fallback order for each preferred position when it doesn't fit in the viewport.
  * Only the opposite side, so the tooltip never jumps to a perpendicular side of the trigger; the CDK
- * overlay pushes it along the cross axis to keep it in the viewport instead.
+ * overlay pushes it back into the viewport instead. When neither side has room for it, e.g. a `left`
+ * tooltip in a narrow viewport, that push can move it over the trigger.
  */
 export const BRN_TOOLTIP_FALLBACK_POSITIONS: Record<BrnTooltipPosition, BrnTooltipPosition[]> = {
 	top: ['bottom'],

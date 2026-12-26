@@ -116,6 +116,25 @@ describe('BrnSelect with object values and no itemToString', () => {
 		await waitFor(() => expect(anna).toHaveAttribute('data-highlighted'));
 	});
 
+	it('matches type-ahead against the rendered option text when label or value is null', async () => {
+		await render(ObjectValueSelectHost, {
+			componentProperties: {
+				users: [
+					{ id: 1, name: 'Hans Mueller', value: null },
+					{ id: 2, name: 'Anna Weber', value: null },
+				] as User[],
+			},
+		});
+		const user = userEvent.setup();
+
+		await user.click(screen.getByRole('combobox'));
+		const anna = await screen.findByRole('option', { name: 'Anna Weber' });
+
+		await user.keyboard('a');
+
+		await waitFor(() => expect(anna).toHaveAttribute('data-highlighted'));
+	});
+
 	it('warns in dev mode instead of silently rendering the value as JSON', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const view = await render(ObjectValueSelectHost);

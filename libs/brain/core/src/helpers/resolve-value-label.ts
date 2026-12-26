@@ -1,6 +1,7 @@
 import { brnDevMode } from './dev-mode';
 
-let warnedAboutMissingItemToString = false;
+// Warn once per object shape, so different kinds of values each get a warning without flooding the console.
+const warnedShapes = new Set<string>();
 
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
 	if (itemToStringLabel && item !== null && item !== undefined) {
@@ -13,8 +14,9 @@ export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => s
 		if ('value' in item && item.value !== null && item.value !== undefined) {
 			return String(item.value);
 		}
-		if (brnDevMode && !warnedAboutMissingItemToString && !Array.isArray(item)) {
-			warnedAboutMissingItemToString = true;
+		const shape = Array.isArray(item) ? null : Object.keys(item).sort().join(',');
+		if (brnDevMode && shape !== null && !warnedShapes.has(shape)) {
+			warnedShapes.add(shape);
 			console.warn(
 				'An object value without a "label" or "value" property is being rendered as JSON. ' +
 					'Provide an itemToString function to control how it is displayed and matched.',

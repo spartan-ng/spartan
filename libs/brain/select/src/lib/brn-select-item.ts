@@ -70,7 +70,16 @@ export class BrnSelectItem<T> implements Highlightable {
 	}
 
 	public getLabel(): string {
-		return stringifyAsLabel(this.value(), this._select.itemToString());
+		const value = this.value();
+		const itemToString = this._select.itemToString();
+
+		// Without itemToString, an object value would be matched as JSON, so no typed letter could
+		// ever match. Use the rendered option text for the type-ahead instead.
+		if (!itemToString && value && typeof value === 'object' && !('label' in value) && !('value' in value)) {
+			return this._elementRef.nativeElement.textContent?.trim() ?? '';
+		}
+
+		return stringifyAsLabel(value, itemToString);
 	}
 
 	protected select(): void {

@@ -1,3 +1,7 @@
+import { brnDevMode } from './dev-mode';
+
+let warnedAboutMissingItemToString = false;
+
 export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => string) {
 	if (itemToStringLabel && item !== null && item !== undefined) {
 		return itemToStringLabel(item) ?? '';
@@ -8,6 +12,14 @@ export function stringifyAsLabel(item: any, itemToStringLabel?: (item: any) => s
 		}
 		if ('value' in item && item.value !== null && item.value !== undefined) {
 			return String(item.value);
+		}
+		if (brnDevMode && !warnedAboutMissingItemToString && !Array.isArray(item)) {
+			warnedAboutMissingItemToString = true;
+			console.warn(
+				'An object value without a "label" or "value" property is being rendered as JSON. ' +
+					'Provide an itemToString function to control how it is displayed and matched.',
+				item,
+			);
 		}
 	}
 	return serializeValue(item);

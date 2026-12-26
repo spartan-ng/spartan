@@ -61,6 +61,18 @@ describe('HlmCheckboxComponentReactiveForms', () => {
 		expect(container.fixture.componentInstance.checkedEmittedValue).toBe(true);
 	});
 
+	it('should show unchecked when the form resets the value during a change', async () => {
+		const { container, checkboxElement } = await setup();
+		const control = container.fixture.componentInstance.form.controls.checkbox;
+		control.valueChanges.subscribe((value) => {
+			if (value) control.setValue(false, { emitEvent: false });
+		});
+		checkboxElement.click();
+		container.fixture.detectChanges();
+		expect(control.value).toBe(false);
+		expect(checkboxElement).toHaveAttribute('aria-checked', 'false');
+	});
+
 	it('should emit false when a checked checkbox is clicked', async () => {
 		const { container, checkboxElement } = await setup();
 		// Programmatically check the box first

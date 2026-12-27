@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { render, screen } from '@testing-library/angular';
 import { BrnNavigationMenu } from './brn-navigation-menu';
 import { BrnNavigationMenuItem } from './brn-navigation-menu-item';
@@ -7,6 +7,7 @@ import { BrnNavigationMenuList } from './brn-navigation-menu-list';
 import { BrnNavigationMenuTrigger } from './brn-navigation-menu-trigger';
 
 @Component({
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		BrnNavigationMenu,
 		BrnNavigationMenuItem,

@@ -40,7 +40,7 @@ export type ButtonVariants = VariantProps<typeof buttonVariants>;
 @Directive({
 	selector: 'button[hlmBtn], a[hlmBtn]',
 	exportAs: 'hlmBtn',
-	hostDirectives: [{ directive: BrnButton, inputs: ['disabled'] }],
+	hostDirectives: [{ directive: BrnButton, inputs: ['disabled', 'tabindex'] }],
 	host: { 'data-slot': 'button' },
 })
 export class HlmButton {

@@ -7,7 +7,6 @@ import { BrnNavigationMenuList } from './brn-navigation-menu-list';
 import { BrnNavigationMenuTrigger } from './brn-navigation-menu-trigger';
 
 @Component({
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		BrnNavigationMenu,
 		BrnNavigationMenuItem,
@@ -15,6 +14,7 @@ import { BrnNavigationMenuTrigger } from './brn-navigation-menu-trigger';
 		BrnNavigationMenuList,
 		BrnNavigationMenuTrigger,
 	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<nav brnNavigationMenu>
 			<ul brnNavigationMenuList>

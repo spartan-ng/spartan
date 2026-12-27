@@ -134,4 +134,46 @@ describe('BrnAutocompleteInput Enter inside a form', () => {
 
 		expect(host.onSubmit).toHaveBeenCalledTimes(1);
 	});
+
+	it('closes the popup without submitting when no item is active', async () => {
+		const view = await render(AutocompleteFormHost);
+		const host = view.fixture.componentInstance;
+		const user = userEvent.setup();
+		const input = screen.getByRole('combobox');
+
+		await user.type(input, 'kiwi');
+		await screen.findByRole('option', { name: 'Apple' });
+		expect(input).toHaveAttribute('aria-expanded', 'true');
+		expect(input).not.toHaveAttribute('aria-activedescendant');
+		await user.keyboard('{Enter}');
+
+		await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'false'));
+		expect(host.onSubmit).not.toHaveBeenCalled();
+		expect(input).toHaveValue('kiwi');
+
+		await user.keyboard('{Enter}');
+
+		expect(host.onSubmit).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['isComposing', { isComposing: true }],
+		['keyCode 229', { keyCode: 229 }],
+	])('does not select the active item when Enter confirms an IME composition (%s)', async (_, init) => {
+		const view = await render(AutocompleteFormHost);
+		const user = userEvent.setup();
+		const input = screen.getByRole('combobox');
+
+		await user.type(input, 'a');
+		await user.hover(await screen.findByRole('option', { name: 'Apple' }));
+		await waitFor(() => expect(input).toHaveAttribute('aria-activedescendant'));
+
+		const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init });
+		input.dispatchEvent(event);
+		await view.fixture.whenStable();
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(input).toHaveAttribute('aria-expanded', 'true');
+		expect(input).toHaveValue('a');
+	});
 });

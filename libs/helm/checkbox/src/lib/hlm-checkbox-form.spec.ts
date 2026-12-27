@@ -26,6 +26,7 @@ import { HlmCheckbox } from './hlm-checkbox';
 export class HlmCheckboxFormSpec {
 	public checkedChangedCalled = false;
 	public checkedEmittedValue = false;
+	public resetOnCheckedChange = false;
 	public form = inject(FormBuilder).group({
 		checkbox: [false],
 	});
@@ -33,6 +34,7 @@ export class HlmCheckboxFormSpec {
 	onCheckedChange(checked: boolean) {
 		this.checkedChangedCalled = true;
 		this.checkedEmittedValue = checked;
+		if (this.resetOnCheckedChange) this.form.controls.checkbox.setValue(false);
 	}
 }
 
@@ -70,7 +72,18 @@ describe('HlmCheckboxComponentReactiveForms', () => {
 		checkboxElement.click();
 		container.fixture.detectChanges();
 		expect(control.value).toBe(false);
-		expect(checkboxElement).toHaveAttribute('aria-checked', 'false');
+		expect(checkboxElement.getAttribute('aria-checked')).toBe('false');
+	});
+
+	it('should keep the form and checkbox unchecked when checkedChange resets the value', async () => {
+		const { container, checkboxElement } = await setup();
+		const host = container.fixture.componentInstance;
+		host.resetOnCheckedChange = true;
+		checkboxElement.click();
+		container.fixture.detectChanges();
+		expect(host.checkedEmittedValue).toBe(true);
+		expect(host.form.controls.checkbox.value).toBe(false);
+		expect(checkboxElement.getAttribute('aria-checked')).toBe('false');
 	});
 
 	it('should emit false when a checked checkbox is clicked', async () => {

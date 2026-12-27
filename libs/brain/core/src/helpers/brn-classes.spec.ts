@@ -419,6 +419,82 @@ describe('brnClasses', () => {
 		expect(classNames).toContain('some-external-class');
 	});
 
+	it('should drop an SSR class once the later source that rendered it clears it', async () => {
+		const element = document.createElement('div');
+		element.className = 'border-solid hidden external';
+		const elementRef = new ElementRef(element);
+		const hidden = signal(true);
+
+		TestBed.runInInjectionContext(() => {
+			classes(() => 'border-solid', { elementRef });
+			classes(() => (hidden() ? 'hidden' : 'block'), { elementRef });
+		});
+		TestBed.tick();
+		expect(element.className.split(' ').sort()).toEqual(['border-solid', 'external', 'hidden']);
+
+		hidden.set(false);
+		TestBed.tick();
+		expect(element.className.split(' ').sort()).toEqual(['block', 'border-solid', 'external']);
+	});
+
+	it('should keep an SSR class that a binding also adds once the source that rendered it clears it', async () => {
+		const element = document.createElement('div');
+		element.className = 'border-solid hidden';
+		const elementRef = new ElementRef(element);
+		const hidden = signal(true);
+
+		TestBed.runInInjectionContext(() => {
+			classes(() => 'border-solid', { elementRef });
+			// Angular applies [class.hidden] through classList before the sources run
+			element.classList.add('hidden');
+			classes(() => (hidden() ? 'hidden' : ''), { elementRef });
+		});
+		TestBed.tick();
+
+		hidden.set(false);
+		TestBed.tick();
+		expect(element.className.split(' ').sort()).toEqual(['border-solid', 'hidden']);
+	});
+
+	it('should keep an SSR class that is written again between the first runs of two sources', async () => {
+		const element = document.createElement('div');
+		element.className = 'border-solid hidden';
+		const elementRef = new ElementRef(element);
+		const hidden = signal(true);
+
+		TestBed.runInInjectionContext(() => {
+			classes(() => 'border-solid', { elementRef });
+			classes(
+				() => {
+					if (hidden()) element.classList.add('hidden');
+					return hidden() ? 'hidden' : '';
+				},
+				{ elementRef },
+			);
+		});
+		TestBed.tick();
+
+		hidden.set(false);
+		TestBed.tick();
+		expect(element.className.split(' ').sort()).toEqual(['border-solid', 'hidden']);
+	});
+
+	it('should keep an external class that a source registered later also produces', async () => {
+		const element = document.createElement('div');
+		element.className = 'hidden';
+		const elementRef = new ElementRef(element);
+		const hidden = signal(true);
+
+		TestBed.runInInjectionContext(() => classes(() => 'border-solid', { elementRef }));
+		TestBed.tick();
+		TestBed.runInInjectionContext(() => classes(() => (hidden() ? 'hidden' : ''), { elementRef }));
+		TestBed.tick();
+
+		hidden.set(false);
+		TestBed.tick();
+		expect(element.className.split(' ').sort()).toEqual(['border-solid', 'hidden']);
+	});
+
 	it('should suppress transitions during initial class application', async () => {
 		await TestBed.configureTestingModule({}).compileComponents();
 

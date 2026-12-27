@@ -289,8 +289,8 @@ export class BrnCheckbox implements ControlValueAccessor, AfterContentInit, OnDe
 		const newChecked = this.indeterminate() ? true : !this.checked();
 		this.indeterminate.set(false);
 		this.checked.set(newChecked);
-		this.checkedChange.emit(newChecked);
 		this._onChange(newChecked);
+		this.checkedChange.emit(newChecked);
 	}
 
 	ngAfterContentInit() {

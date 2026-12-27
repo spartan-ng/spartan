@@ -21,6 +21,7 @@ import { BrnCheckbox } from './brn-checkbox';
 export class BrnCheckboxFormSpec {
 	public checkedChangedCalled = false;
 	public checkedEmittedValue = false;
+	public resetOnCheckedChange = false;
 	public form = inject(FormBuilder).group({
 		checkbox: [false],
 	});
@@ -28,6 +29,7 @@ export class BrnCheckboxFormSpec {
 	onCheckedChange(checked: boolean) {
 		this.checkedChangedCalled = true;
 		this.checkedEmittedValue = checked;
+		if (this.resetOnCheckedChange) this.form.controls.checkbox.setValue(false);
 	}
 
 	enableOrDisableCheckbox(): void {
@@ -57,6 +59,17 @@ describe('BrnCheckboxComponentReactiveForms', () => {
 		checkboxElement.click();
 		expect(container.fixture.componentInstance.checkedChangedCalled).toBe(true);
 		expect(container.fixture.componentInstance.checkedEmittedValue).toBe(true);
+	});
+
+	it('should keep the form and checkbox unchecked when checkedChange resets the value', async () => {
+		const { container, checkboxElement } = await setup();
+		const host = container.fixture.componentInstance;
+		host.resetOnCheckedChange = true;
+		checkboxElement.click();
+		container.fixture.detectChanges();
+		expect(host.checkedEmittedValue).toBe(true);
+		expect(host.form.controls.checkbox.value).toBe(false);
+		expect(checkboxElement.getAttribute('aria-checked')).toBe('false');
 	});
 
 	it('should emit false when a checked checkbox is clicked', async () => {

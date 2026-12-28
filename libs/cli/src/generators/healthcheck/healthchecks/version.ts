@@ -5,6 +5,7 @@ import { type Healthcheck, HealthcheckSeverity } from '../healthchecks';
 import {
 	getMinReleaseAgePolicy,
 	isPackageMinReleaseAgeExcluded,
+	isVersionEligibleForReleaseAge,
 	type MinReleaseAgePolicy,
 } from '../utils/min-release-age';
 
@@ -33,30 +34,32 @@ export const versionHealthcheck: Healthcheck = {
 			}
 
 			const installedVersion = dependencies[dep];
+			const result = await fetchEligibleLatestMetadata(dep, releaseAgePolicy);
 
-			const metadata = await fetchEligibleLatestMetadata(dep, releaseAgePolicy);
-
-			if (!metadata) {
-				if (releaseAgePolicy.minAgeMs && !isPackageMinReleaseAgeExcluded(dep, releaseAgePolicy)) {
-					failure(
-						`No version of ${dep} satisfies the configured minimum release age policy.`,
-						HealthcheckSeverity.Error,
-						false,
-					);
-				} else {
-					failure(`Failed to fetch metadata for ${dep}.`, HealthcheckSeverity.Error, false);
-				}
-				continue;
-			}
-
-			if (!semver.satisfies(metadata.version, installedVersion)) {
+			if (result.status === 'no_eligible_version') {
 				failure(
-					`The installed version of ${dep} is not the latest version. The latest version is ${metadata.version}.`,
-					HealthcheckSeverity.Warning,
-					true,
+					`No version of ${dep} satisfies the configured minimum release age policy.`,
+					HealthcheckSeverity.Error,
+					false,
 				);
 				continue;
 			}
+
+			if (result.status === 'fetch_failed') {
+				failure(`Failed to fetch metadata for ${dep}.`, HealthcheckSeverity.Error, false);
+				continue;
+			}
+
+			const metadata = result.metadata;
+			if (semver.satisfies(metadata.version, installedVersion) || isDowngrade(installedVersion, metadata.version)) {
+				continue;
+			}
+
+			failure(
+				`The installed version of ${dep} is not the latest version. The latest version is ${metadata.version}.`,
+				HealthcheckSeverity.Warning,
+				true,
+			);
 		}
 	},
 	fix: async (tree) => {
@@ -70,17 +73,22 @@ export const versionHealthcheck: Healthcheck = {
 				return false;
 			}
 
-			const metadata = await fetchEligibleLatestMetadata(dep, releaseAgePolicy);
+			const installedVersion = dependencies[dep];
+			const result = await fetchEligibleLatestMetadata(dep, releaseAgePolicy);
 
-			if (!metadata?.version) {
+			if (result.status !== 'ok' || !result.metadata.version) {
 				return false;
 			}
 
-			// update the dependency to the latest version in the respective section
+			if (isDowngrade(installedVersion, result.metadata.version)) {
+				continue;
+			}
+
+			// update the dependency to the latest eligible version in the respective section
 			if (packageJson.dependencies?.[dep]) {
-				packageJson.dependencies[dep] = `^${metadata.version}`;
+				packageJson.dependencies[dep] = `^${result.metadata.version}`;
 			} else if (packageJson.devDependencies?.[dep]) {
-				packageJson.devDependencies[dep] = `^${metadata.version}`;
+				packageJson.devDependencies[dep] = `^${result.metadata.version}`;
 			}
 		}
 
@@ -97,40 +105,68 @@ interface RegistryPackageDocument {
 	versions?: Record<string, PackageJson>;
 }
 
-async function fetchEligibleLatestMetadata(dep: string, policy: MinReleaseAgePolicy): Promise<PackageJson | null> {
-	const shouldHonorReleaseAge = policy.minAgeMs !== null && !isPackageMinReleaseAgeExcluded(dep, policy);
+type EligibleMetadataResult =
+	| { status: 'ok'; metadata: PackageJson }
+	| { status: 'fetch_failed' }
+	| { status: 'no_eligible_version' };
+
+function isDowngrade(installedRange: string, candidateVersion: string): boolean {
+	const minInstalled = semver.minVersion(installedRange);
+	return Boolean(minInstalled && semver.lt(candidateVersion, minInstalled));
+}
+
+async function fetchEligibleLatestMetadata(dep: string, policy: MinReleaseAgePolicy): Promise<EligibleMetadataResult> {
+	const shouldHonorReleaseAge = policy.rules.length > 0 && !isPackageMinReleaseAgeExcluded(dep, policy);
 
 	if (!shouldHonorReleaseAge) {
-		return fetchLatestMetadata(dep);
+		const metadata = await fetchLatestMetadata(dep);
+		return metadata ? { status: 'ok', metadata } : { status: 'fetch_failed' };
 	}
 
 	const document = await fetchPackageDocument(dep);
 	if (!document) {
-		return null;
+		return { status: 'fetch_failed' };
 	}
 
-	const version = resolveLatestEligibleVersion(document, policy.minAgeMs!);
+	const version = resolveLatestEligibleVersion(dep, document, policy);
 	if (!version) {
-		return null;
+		return { status: 'no_eligible_version' };
 	}
 
-	return document.versions?.[version] ?? { name: dep, version };
+	return { status: 'ok', metadata: document.versions?.[version] ?? { name: dep, version } };
 }
 
-function resolveLatestEligibleVersion(document: RegistryPackageDocument, minAgeMs: number): string | null {
+function resolveLatestEligibleVersion(
+	dep: string,
+	document: RegistryPackageDocument,
+	policy: MinReleaseAgePolicy,
+): string | null {
 	const publishTimes = document.time ?? {};
 	const now = Date.now();
-	const versions = Object.keys(document.versions ?? {}).filter((version) => semver.valid(version));
+	const latestTag = document['dist-tags']?.latest;
+	const latestIsValid = Boolean(latestTag && semver.valid(latestTag));
+	const allowPrereleases = latestIsValid && Boolean(semver.prerelease(latestTag!));
+
+	const versions = Object.keys(document.versions ?? {}).filter((version) => {
+		if (!semver.valid(version)) {
+			return false;
+		}
+		if (!allowPrereleases && semver.prerelease(version)) {
+			return false;
+		}
+		if (latestIsValid && semver.gt(version, latestTag!)) {
+			return false;
+		}
+		return true;
+	});
+
 	const sortedVersions = semver.rsort(versions);
 
 	for (const version of sortedVersions) {
 		const publishedAt = publishTimes[version];
-		if (!publishedAt) {
-			continue;
-		}
+		const publishedAtMs = publishedAt ? new Date(publishedAt).getTime() : null;
 
-		const ageMs = now - new Date(publishedAt).getTime();
-		if (ageMs >= minAgeMs) {
+		if (isVersionEligibleForReleaseAge(dep, version, publishedAtMs, policy, now)) {
 			return version;
 		}
 	}

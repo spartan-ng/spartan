@@ -1,34 +1,96 @@
 import { readJson, type Tree } from '@nx/devkit';
+import * as semver from 'semver';
+
+export interface MinReleaseAgeRule {
+	source: 'npm' | 'pnpm';
+	minAgeMs: number;
+	excludePatterns: string[];
+}
 
 export interface MinReleaseAgePolicy {
 	minAgeMs: number | null;
 	excludePatterns: string[];
+	rules: MinReleaseAgeRule[];
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MS_PER_MINUTE = 60 * 1000;
 
 export function getMinReleaseAgePolicy(tree: Tree): MinReleaseAgePolicy {
-	const excludePatterns: string[] = [];
-	const ageCandidatesMs: number[] = [];
-
 	const npmrc = readNpmrc(tree);
-	addNpmMinReleaseAge(npmrc, ageCandidatesMs);
-	addPnpmNpmrcMinReleaseAge(npmrc, ageCandidatesMs);
-	collectNpmExcludePatterns(npmrc, excludePatterns);
+	const rules: MinReleaseAgeRule[] = [];
 
-	addPnpmWorkspacePolicy(tree, ageCandidatesMs, excludePatterns);
-	addPnpmPackageJsonPolicy(tree, ageCandidatesMs, excludePatterns);
+	const npmAgesMs: number[] = [];
+	const npmExcludes: string[] = [];
+	addNpmMinReleaseAge(npmrc, npmAgesMs);
+	collectNpmExcludePatterns(npmrc, npmExcludes);
+	if (npmAgesMs.length > 0) {
+		rules.push({
+			source: 'npm',
+			minAgeMs: Math.max(...npmAgesMs),
+			excludePatterns: npmExcludes,
+		});
+	}
 
-	addEnvPolicies(ageCandidatesMs);
+	const pnpmAgesMs: number[] = [];
+	const pnpmExcludes: string[] = [];
+	addPnpmNpmrcMinReleaseAge(npmrc, pnpmAgesMs);
+	addPnpmWorkspacePolicy(tree, pnpmAgesMs, pnpmExcludes);
+	addPnpmPackageJsonPolicy(tree, pnpmAgesMs, pnpmExcludes);
+	addPnpmEnvPolicy(pnpmAgesMs);
+	if (pnpmAgesMs.length > 0) {
+		rules.push({
+			source: 'pnpm',
+			minAgeMs: Math.max(...pnpmAgesMs),
+			excludePatterns: pnpmExcludes,
+		});
+	}
 
-	const minAgeMs = ageCandidatesMs.length > 0 ? Math.max(...ageCandidatesMs) : null;
+	const excludePatterns = [...npmExcludes, ...pnpmExcludes];
+	const minAgeMs = rules.length > 0 ? Math.max(...rules.map((r) => r.minAgeMs)) : null;
 
-	return { minAgeMs, excludePatterns };
+	return { minAgeMs, excludePatterns, rules };
 }
 
+/**
+ * Returns true only when every active release-age rule unconditionally excludes
+ * all versions of `packageName` (patterns pinned to specific versions do not
+ * bypass the policy for other versions).
+ */
 export function isPackageMinReleaseAgeExcluded(packageName: string, policy: MinReleaseAgePolicy): boolean {
-	return policy.excludePatterns.some((pattern) => matchesExcludePattern(packageName, pattern));
+	if (policy.rules.length === 0) {
+		return policy.excludePatterns.some((pattern) => matchesExcludePattern(packageName, undefined, pattern));
+	}
+
+	return policy.rules.every((rule) =>
+		rule.excludePatterns.some((pattern) => matchesExcludePattern(packageName, undefined, pattern)),
+	);
+}
+
+/**
+ * Checks whether a specific candidate `(packageName, version)` with publish
+ * timestamp `publishedAtMs` satisfies every active release-age rule.
+ */
+export function isVersionEligibleForReleaseAge(
+	packageName: string,
+	version: string,
+	publishedAtMs: number | null,
+	policy: MinReleaseAgePolicy,
+	now = Date.now(),
+): boolean {
+	if (policy.rules.length === 0) {
+		return true;
+	}
+
+	return policy.rules.every((rule) => {
+		if (rule.excludePatterns.some((pattern) => matchesExcludePattern(packageName, version, pattern))) {
+			return true;
+		}
+		if (publishedAtMs === null || !Number.isFinite(publishedAtMs)) {
+			return false;
+		}
+		return now - publishedAtMs >= rule.minAgeMs;
+	});
 }
 
 function readNpmrc(tree: Tree): Record<string, string[]> {
@@ -39,8 +101,8 @@ function readNpmrc(tree: Tree): Record<string, string[]> {
 	const content = tree.read('.npmrc', 'utf-8') ?? '';
 	const values: Record<string, string[]> = {};
 
-	for (const rawLine of content.split('\n')) {
-		const line = rawLine.split('#')[0]?.trim();
+	for (const rawLine of content.split(/\r?\n/)) {
+		const line = stripComment(rawLine).trim();
 		if (!line) {
 			continue;
 		}
@@ -51,10 +113,7 @@ function readNpmrc(tree: Tree): Record<string, string[]> {
 		}
 
 		const key = match[1].trim();
-		let value = match[2].trim();
-		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-			value = value.slice(1, -1);
-		}
+		const value = unquote(match[2].trim());
 
 		values[key] ??= [];
 		values[key].push(value);
@@ -86,6 +145,13 @@ function addPnpmNpmrcMinReleaseAge(npmrc: Record<string, string[]>, ageCandidate
 	}
 }
 
+function addPnpmEnvPolicy(ageCandidatesMs: number[]): void {
+	const envMinutes = parsePositiveNumber(process.env.PNPM_CONFIG_MINIMUM_RELEASE_AGE);
+	if (envMinutes !== null) {
+		ageCandidatesMs.push(envMinutes * MS_PER_MINUTE);
+	}
+}
+
 function collectNpmExcludePatterns(npmrc: Record<string, string[]>, excludePatterns: string[]): void {
 	for (const [key, entries] of Object.entries(npmrc)) {
 		if (key === 'min-release-age-exclude' || key === 'min-release-age-exclude[]') {
@@ -106,11 +172,6 @@ function addPnpmWorkspacePolicy(tree: Tree, ageCandidatesMs: number[], excludePa
 	}
 
 	excludePatterns.push(...parseYamlStringList(content, 'minimumReleaseAgeExclude'));
-
-	const envMinutes = parsePositiveNumber(process.env.PNPM_CONFIG_MINIMUM_RELEASE_AGE);
-	if (envMinutes !== null) {
-		ageCandidatesMs.push(envMinutes * MS_PER_MINUTE);
-	}
 }
 
 function addPnpmPackageJsonPolicy(tree: Tree, ageCandidatesMs: number[], excludePatterns: string[]): void {
@@ -132,11 +193,6 @@ function addPnpmPackageJsonPolicy(tree: Tree, ageCandidatesMs: number[], exclude
 	}
 }
 
-function addEnvPolicies(ageCandidatesMs: number[]): void {
-	// Covered in npm/pnpm-specific helpers; kept for symmetry with future bun/yarn settings.
-	void ageCandidatesMs;
-}
-
 function parsePositiveNumber(value: string | undefined): number | null {
 	if (!value) {
 		return null;
@@ -150,51 +206,171 @@ function parsePositiveNumber(value: string | undefined): number | null {
 	return parsed;
 }
 
+function stripComment(line: string): string {
+	let inSingle = false;
+	let inDouble = false;
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i];
+		if (ch === "'" && !inDouble) {
+			inSingle = !inSingle;
+		} else if (ch === '"' && !inSingle) {
+			inDouble = !inDouble;
+		} else if (ch === '#' && !inSingle && !inDouble && (i === 0 || /\s/.test(line[i - 1]))) {
+			return line.slice(0, i);
+		}
+	}
+	return line;
+}
+
+function unquote(value: string): string {
+	if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+		return value.slice(1, -1);
+	}
+	return value;
+}
+
 function parseYamlScalarNumber(content: string, key: string): number | null {
-	const match = content.match(new RegExp(`^${key}:\\s*(\\d+)\\s*$`, 'm'));
-	return match ? parsePositiveNumber(match[1]) : null;
+	for (const rawLine of content.split(/\r?\n/)) {
+		const line = stripComment(rawLine).trimEnd();
+		const match = line.match(new RegExp(`^${key}:\\s*(.+?)\\s*$`));
+		if (match) {
+			return parsePositiveNumber(unquote(match[1].trim()));
+		}
+	}
+	return null;
 }
 
 function parseYamlStringList(content: string, key: string): string[] {
-	const blockMatch = content.match(new RegExp(`^${key}:\\s*\\n((?:[ \\t]+-.*\\n?)+)`, 'm'));
-	if (!blockMatch) {
-		return [];
-	}
+	const lines = content.split(/\r?\n/);
+	const keyRegex = new RegExp(`^${key}:\\s*(.*)$`);
 
-	const items: string[] = [];
-	for (const line of blockMatch[1].split('\n')) {
-		const itemMatch = line.match(/^\s*-\s*(.+?)\s*$/);
-		if (!itemMatch) {
+	for (let i = 0; i < lines.length; i++) {
+		const line = stripComment(lines[i]).trimEnd();
+		const match = line.match(keyRegex);
+		if (!match) {
 			continue;
 		}
 
-		let value = itemMatch[1].trim();
-		if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-			value = value.slice(1, -1);
+		const inline = match[1].trim();
+		if (inline.startsWith('[') && inline.endsWith(']')) {
+			const inner = inline.slice(1, -1).trim();
+			if (!inner) {
+				return [];
+			}
+			return splitFlowItems(inner)
+				.map((item) => unquote(item.trim()))
+				.filter(Boolean);
 		}
 
-		items.push(value);
+		const items: string[] = [];
+		for (let j = i + 1; j < lines.length; j++) {
+			const nextClean = stripComment(lines[j]).trimEnd();
+			if (!nextClean.trim()) {
+				continue;
+			}
+			const itemMatch = nextClean.match(/^[ \t]*-\s+(.+?)\s*$/);
+			if (itemMatch) {
+				items.push(unquote(itemMatch[1].trim()));
+				continue;
+			}
+			// Stop at next top-level key
+			if (/^\S/.test(nextClean)) {
+				break;
+			}
+		}
+		return items;
 	}
 
-	return items;
+	return [];
 }
 
-function matchesExcludePattern(packageName: string, pattern: string): boolean {
+function splitFlowItems(inner: string): string[] {
+	const out: string[] = [];
+	let current = '';
+	let inSingle = false;
+	let inDouble = false;
+	let braceDepth = 0;
+
+	for (const ch of inner) {
+		if (ch === "'" && !inDouble) {
+			inSingle = !inSingle;
+			current += ch;
+		} else if (ch === '"' && !inSingle) {
+			inDouble = !inDouble;
+			current += ch;
+		} else if (ch === '{' && !inSingle && !inDouble) {
+			braceDepth++;
+			current += ch;
+		} else if (ch === '}' && !inSingle && !inDouble && braceDepth > 0) {
+			braceDepth--;
+			current += ch;
+		} else if (ch === ',' && !inSingle && !inDouble && braceDepth === 0) {
+			out.push(current);
+			current = '';
+		} else {
+			current += ch;
+		}
+	}
+	if (current.trim()) {
+		out.push(current);
+	}
+	return out;
+}
+
+function expandBraces(pattern: string): string[] {
+	const match = pattern.match(/\{([^{}]+)\}/);
+	if (!match || match.index === undefined) {
+		return [pattern];
+	}
+	const prefix = pattern.slice(0, match.index);
+	const suffix = pattern.slice(match.index + match[0].length);
+	const alternatives = match[1].split(',');
+	return alternatives.flatMap((alt) => expandBraces(`${prefix}${alt}${suffix}`));
+}
+
+function matchesGlob(value: string, pattern: string): boolean {
+	for (const expanded of expandBraces(pattern)) {
+		if (!expanded.includes('*') && !expanded.includes('?')) {
+			if (value === expanded) {
+				return true;
+			}
+			continue;
+		}
+		const regex = new RegExp(
+			`^${expanded
+				.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+				.replace(/\*/g, '.*')
+				.replace(/\?/g, '.')}$`,
+		);
+		if (regex.test(value)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function matchesExcludePattern(packageName: string, version: string | undefined, pattern: string): boolean {
 	let packagePattern = pattern;
+	let versionConstraint: string | undefined;
+
 	const versionSeparator = pattern.lastIndexOf('@');
 	if (versionSeparator > 0) {
 		packagePattern = pattern.slice(0, versionSeparator);
+		versionConstraint = pattern.slice(versionSeparator + 1).trim();
 	}
 
-	if (!packagePattern.includes('*') && !packagePattern.includes('?')) {
-		return packageName === packagePattern;
+	if (!matchesGlob(packageName, packagePattern)) {
+		return false;
 	}
 
-	const regex = new RegExp(
-		`^${packagePattern
-			.replace(/[.+^${}()|[\]\\]/g, '\\$&')
-			.replace(/\*/g, '.*')
-			.replace(/\?/g, '.')}$`,
-	);
-	return regex.test(packageName);
+	if (!versionConstraint) {
+		return true;
+	}
+
+	// A version-constrained exclusion never exempts the package as a whole.
+	if (!version) {
+		return false;
+	}
+
+	return version === versionConstraint || semver.satisfies(version, versionConstraint, { includePrerelease: true });
 }

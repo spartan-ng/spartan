@@ -11,6 +11,7 @@ import {
 	ErrorHandler,
 	Injector,
 	input,
+	PLATFORM_ID,
 	provideZoneChangeDetection,
 	runInInjectionContext,
 	signal,
@@ -1048,5 +1049,128 @@ describe('brnClasses', () => {
 		await fixture.whenStable();
 
 		expect(fixture.nativeElement.querySelector('span').className).toBe('inline-flex');
+	});
+
+	// https://github.com/spartan-ng/spartan/issues/1880 (first case): a class a source rendered
+	// on the server but never returns on the client must not be adopted as an external class.
+	// The server records the classes its sources own in `data-brn-owned-classes`; the client
+	// drops the ones no source claims, and keeps everything else that was already there.
+	describe('SSR-owned classes', () => {
+		const settle = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			TestBed.tick();
+		};
+
+		function serverRendered(className: string, owned: string) {
+			const element = document.createElement('div');
+			element.className = className;
+			element.setAttribute('data-brn-owned-classes', owned);
+			document.body.appendChild(element);
+			return element;
+		}
+
+		it('drops an SSR class no source returns on the client', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				// on the client this source no longer wants `hidden`, and never returns it
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid');
+			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
+			element.remove();
+		});
+
+		it('keeps a pre-existing class the server sources did not own', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden external-class', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid external-class');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a class binding re-applies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			// what Angular does for `[class.hidden]="true"` during hydration
+			element.classList.add('hidden');
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a later source still returns', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => 'hidden', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('still adopts pre-existing classes when the server recorded no ownership', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = document.createElement('div');
+			element.className = 'border-solid hidden';
+			document.body.appendChild(element);
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			// without the record, `hidden` is indistinguishable from an external class
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('records the classes its sources own when rendering on the server', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			const elementRef = { nativeElement: element };
+			const hidden = signal(true);
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => (hidden() ? 'hidden' : ''), { elementRef });
+			});
+			TestBed.tick();
+
+			expect(element.className).toBe('border-solid hidden');
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid hidden');
+
+			hidden.set(false);
+			TestBed.tick();
+
+			expect(element.className).toBe('border-solid');
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+		});
 	});
 });

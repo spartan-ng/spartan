@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, isPlatformServer } from '@angular/common';
 import {
 	DestroyRef,
 	effect,
@@ -61,7 +61,18 @@ interface ElementClassManager {
 	previousTransition: string;
 	/** Original inline transition priority to preserve !important when restoring */
 	previousTransitionPriority: string;
+	/** Classes the sources owned in the server-rendered HTML, consumed by the first adoption */
+	serverOwnedClasses: Set<string>;
+	/** Rendering on the server, so source-owned classes are recorded for hydration */
+	isServer: boolean;
 }
+
+/**
+ * Attribute the server writes the source-owned classes to, so hydration can tell them apart from
+ * external classes: one no client source claims again is dropped instead of adopted as external.
+ * The client removes it as soon as the first source registers on the element.
+ */
+const serverOwnedClassesAttribute = 'data-brn-owned-classes';
 
 let sourceCounter = 0;
 /** A source with no class in it (empty or only whitespace) adds nothing to merge */
@@ -74,6 +85,8 @@ const hasClass = /\S/;
  * 1. This will merge the existing classes on the element with the new classes.
  * 2. It will also remove any classes that were previously added by this function but are no longer present in the new classes.
  * 3. Multiple calls to this function on the same element will be merged efficiently.
+ * 4. On the server it records the classes its sources own in a `data-brn-owned-classes` attribute,
+ *    so hydration drops one no source returns on the client instead of keeping it as external.
  *
  * The classes are merged with `options.merge`, so a customized merge function (e.g. one created
  * with `createCn` from `cn/config`) is respected.
@@ -101,6 +114,12 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				toClassList(baseClasses).forEach((cls) => initialBaseClasses.add(cls));
 			}
 
+			// Ownership recorded by the server render, if this element came out of SSR. Removed
+			// right away so it never lingers in the hydrated DOM; on the server the first update
+			// writes the current record back.
+			const serverOwnedClasses = new Set(toClassList(element.getAttribute(serverOwnedClassesAttribute) ?? ''));
+			element.removeAttribute(serverOwnedClassesAttribute);
+
 			manager = {
 				element,
 				merge: options.merge,
@@ -115,6 +134,8 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				transitionsSuppressed: false,
 				previousTransition: '',
 				previousTransitionPriority: '',
+				serverOwnedClasses,
+				isServer: isPlatformServer(platformId),
 			};
 			elementClassManagers.set(element, manager);
 			trackClassList(manager);
@@ -253,11 +274,15 @@ function setupGlobalObserver(platformId: Object): void {
 
 function updateElement(manager: ElementClassManager): void {
 	adoptOutsideWrite(manager);
+	// The server record only decides the first adoption; never let it drop a later outside write
+	manager.serverOwnedClasses.clear();
 	// After adopting: this merge is the one adopting queued
 	manager.updateQueued = false;
 
 	// Get classes from all sources, sorted by registration order (later takes precedence)
 	manager.sortedSources ??= Array.from(manager.sources.values()).sort((a, b) => a.order - b.order);
+
+	if (manager.isServer) recordServerOwnedClasses(manager);
 
 	// Sources first, then the base classes: the merge lets a later class win, so base classes take precedence
 	const toMerge: string[] = [];
@@ -277,11 +302,27 @@ function updateElement(manager: ElementClassManager): void {
 	manager.writtenClassName = manager.element.className;
 }
 
+/** Records every class the sources own (also one the merge drops) for the hydrating client */
+function recordServerOwnedClasses(manager: ElementClassManager): void {
+	const owned = new Set<string>();
+	for (const source of manager.sortedSources ?? []) {
+		for (const className of toClassList(source.text)) owned.add(className);
+	}
+	const value = [...owned].join(' ');
+	if (!value) {
+		manager.element.removeAttribute(serverOwnedClassesAttribute);
+	} else if (manager.element.getAttribute(serverOwnedClassesAttribute) !== value) {
+		manager.element.setAttribute(serverOwnedClassesAttribute, value);
+	}
+}
+
 /**
  * writtenClassName is the class list as brnClasses last left it, so any difference is a className or
  * class attribute write from outside. Those replace the whole list: the wanted classes become the live
  * ones (minus what the sources put there), and a class the merge had dropped is forgotten.
- * Before the first source runs, writtenClassName is null and the live classes (including SSR) are adopted.
+ * Before the first source runs, writtenClassName is null and the live classes are adopted, except
+ * the ones only a server source owned: if no client source claims one again it is dropped rather
+ * than kept as an external class, unless the static class or a tracked binding wants it too.
  */
 function adoptOutsideWrite(manager: ElementClassManager): void {
 	if (manager.sources.size === 0) return;
@@ -294,11 +335,16 @@ function adoptOutsideWrite(manager: ElementClassManager): void {
 			? [...manager.sources.values()].flatMap((source) => toClassList(source.text))
 			: toClassList(manager.writtenClassName);
 	const fromSources = new Set(sourceOutput.filter((className) => !manager.baseClasses.has(className)));
+	// Wanted without the live list: the static class and tracked classList writes (class bindings)
+	const wanted = new Set(manager.baseClasses);
 
 	manager.baseClasses.clear();
 	for (const className of toClassList(current)) {
-		if (!fromSources.has(className)) manager.baseClasses.add(className);
+		if (fromSources.has(className)) continue;
+		if (manager.serverOwnedClasses.has(className) && !wanted.has(className)) continue;
+		manager.baseClasses.add(className);
 	}
+	manager.serverOwnedClasses.clear();
 	manager.writtenClassName = current;
 	// The observer now sees nothing new, so merge from here even if the write that got us here throws
 	scheduleUpdate(manager);

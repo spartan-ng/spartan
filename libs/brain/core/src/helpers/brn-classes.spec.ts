@@ -1118,6 +1118,55 @@ describe('brnClasses', () => {
 			element.remove();
 		});
 
+		it('keeps an SSR-owned class a className write supplies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			// explicitly requested again, even though no client source returns `hidden`
+			element.className = 'border-solid hidden user-added';
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden user-added');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a class attribute write supplies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			element.setAttribute('class', 'border-solid hidden user-added');
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden user-added');
+			element.remove();
+		});
+
+		it('still drops an SSR-owned class when only a classList write happens before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			element.classList.add('external-class');
+			await settle();
+
+			expect(element.className).toBe('border-solid external-class');
+			element.remove();
+		});
+
 		it('keeps an SSR-owned class a later source still returns', async () => {
 			await TestBed.configureTestingModule({}).compileComponents();
 			const element = serverRendered('border-solid hidden', 'border-solid hidden');

@@ -63,6 +63,12 @@ interface ElementClassManager {
 	previousTransitionPriority: string;
 	/** Classes the sources owned in the server-rendered HTML, consumed by the first adoption */
 	serverOwnedClasses: Set<string>;
+	/**
+	 * The className at registration, refreshed after every tracked classList write. Before the
+	 * first source runs, a different live value means the whole list was replaced from outside
+	 * (`className` or `setAttribute('class', ...)`), so its classes were explicitly requested.
+	 */
+	lastTrackedClassName: string;
 	/** Rendering on the server, so source-owned classes are recorded for hydration */
 	isServer: boolean;
 }
@@ -135,6 +141,7 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				previousTransition: '',
 				previousTransitionPriority: '',
 				serverOwnedClasses,
+				lastTrackedClassName: element.className,
 				isServer: isPlatformServer(platformId),
 			};
 			elementClassManagers.set(element, manager);
@@ -322,11 +329,18 @@ function recordServerOwnedClasses(manager: ElementClassManager): void {
  * ones (minus what the sources put there), and a class the merge had dropped is forgotten.
  * Before the first source runs, writtenClassName is null and the live classes are adopted, except
  * the ones only a server source owned: if no client source claims one again it is dropped rather
- * than kept as an external class, unless the static class or a tracked binding wants it too.
+ * than kept as an external class, unless the static class or a tracked binding wants it too. A
+ * whole-list replacement before then (`className`/`setAttribute('class', ...)`, seen as a live
+ * value differing from the last tracked one) explicitly requests every class it supplies, so the
+ * server record no longer drops any of them; tracked classList writes refresh the tracked value
+ * and do not count as such a replacement.
  */
 function adoptOutsideWrite(manager: ElementClassManager): void {
-	if (manager.sources.size === 0) return;
 	const current = manager.element.className;
+	if (manager.writtenClassName === null && current !== manager.lastTrackedClassName) {
+		manager.serverOwnedClasses.clear();
+	}
+	if (manager.sources.size === 0) return;
 	if (current === manager.writtenClassName) return;
 
 	// What the sources put on the element; a class that is also wanted (static or tracked) stays wanted
@@ -369,6 +383,7 @@ function trackClassList(manager: ElementClassManager): void {
 		// Native first: it rejects invalid tokens ('', 'a b') before anything lands in the wanted set
 		nativeWrite();
 		apply();
+		manager.lastTrackedClassName = manager.element.className;
 		// Before the first source runs the wanted set is still kept: it decides which source classes stay wanted
 		if (manager.writtenClassName === null) return;
 		manager.writtenClassName = manager.element.className;

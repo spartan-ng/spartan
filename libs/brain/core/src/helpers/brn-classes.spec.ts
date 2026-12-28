@@ -1200,6 +1200,42 @@ describe('brnClasses', () => {
 			element.remove();
 		});
 
+		it('keeps classes already owned by both the target and server source', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			element.classList.add('hidden');
+			const elementRef = new ElementRef(element);
+			const state = signal('border-solid hidden');
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef });
+			});
+			TestBed.tick();
+
+			// The target already wanted hidden, so only border-solid is exclusively source-owned.
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+
+			state.set('border-solid');
+			TestBed.tick();
+			expect(element.className).toBe('border-solid hidden');
+		});
+
+		it('keeps a shared server class even if a client source initially returns it too', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid');
+			const elementRef = new ElementRef(element);
+			const state = signal('border-solid hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef });
+			});
+			await settle();
+
+			state.set('border-solid');
+			await settle();
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
 		it('records the classes its sources own when rendering on the server', async () => {
 			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
 			const element = document.createElement('div');

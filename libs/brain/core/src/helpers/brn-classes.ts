@@ -100,9 +100,14 @@ const hasClass = /\S/;
 export function brnClasses(computed: () => BrnClassValue[] | string, options: BrnClassesOptions) {
 	runInInjectionContext(options.injector ?? inject(Injector), () => {
 		const elementRef = options.elementRef ?? inject(ElementRef);
+		const hostRef = options.elementRef ? inject(ElementRef, { optional: true }) : elementRef;
 		const platformId = inject(PLATFORM_ID);
 		const destroyRef = inject(DestroyRef);
-		const baseClasses = inject(new HostAttributeToken('class'), { optional: true });
+		// HostAttributeToken describes the injection host, not an explicitly targeted child.
+		const baseClasses =
+			hostRef?.nativeElement === elementRef.nativeElement
+				? inject(new HostAttributeToken('class'), { optional: true })
+				: null;
 
 		const element = elementRef.nativeElement;
 
@@ -125,6 +130,12 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 			// writes the current record back.
 			const serverOwnedClasses = new Set(toClassList(element.getAttribute(serverOwnedClassesAttribute) ?? ''));
 			element.removeAttribute(serverOwnedClassesAttribute);
+
+			// Pre-existing target classes not exclusively owned by a server source are
+			// outside requests even if the first computed source also returns them.
+			for (const className of toClassList(element.className)) {
+				if (!serverOwnedClasses.has(className)) initialBaseClasses.add(className);
+			}
 
 			manager = {
 				element,
@@ -309,11 +320,13 @@ function updateElement(manager: ElementClassManager): void {
 	manager.writtenClassName = manager.element.className;
 }
 
-/** Records every class the sources own (also one the merge drops) for the hydrating client */
+/** Records exclusively source-owned classes (also ones the merge drops) for the hydrating client */
 function recordServerOwnedClasses(manager: ElementClassManager): void {
 	const owned = new Set<string>();
 	for (const source of manager.sortedSources ?? []) {
-		for (const className of toClassList(source.text)) owned.add(className);
+		for (const className of toClassList(source.text)) {
+			if (!manager.baseClasses.has(className)) owned.add(className);
+		}
 	}
 	const value = [...owned].join(' ');
 	if (!value) {

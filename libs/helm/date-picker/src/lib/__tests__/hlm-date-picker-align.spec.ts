@@ -13,9 +13,11 @@ const flush = async () => {
 	imports: [HlmDatePickerImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<hlm-date-picker [align]="align()">
-			<hlm-date-picker-input style="display: block; width: 400px" />
-		</hlm-date-picker>
+		<div style="padding: 16px">
+			<hlm-date-picker [align]="align()">
+				<hlm-date-picker-input style="display: block; width: 400px" />
+			</hlm-date-picker>
+		</div>
 	`,
 })
 class DatePickerAlignHost {
@@ -28,9 +30,11 @@ class DatePickerAlignHost {
 	imports: [HlmDatePickerImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<hlm-date-picker>
-			<hlm-date-picker-input style="display: block; width: 400px" />
-		</hlm-date-picker>
+		<div style="padding: 16px">
+			<hlm-date-picker>
+				<hlm-date-picker-input style="display: block; width: 400px" />
+			</hlm-date-picker>
+		</div>
 	`,
 })
 class DatePickerDefaultAlignHost {
@@ -38,50 +42,22 @@ class DatePickerDefaultAlignHost {
 }
 
 describe('HlmDatePicker popup alignment', () => {
-	beforeEach(() => {
-		// Give the CDK room to honor end/start alignment without opposite-edge fallbacks.
-		vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(2000);
-		vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(2000);
-	});
-
 	afterEach(() => {
 		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
-		vi.restoreAllMocks();
 	});
-
-	const mockTriggerRect = (trigger: HTMLElement, left: number, width = 400) => {
-		const height = 40;
-		const top = 100;
-		vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
-			left,
-			right: left + width,
-			top,
-			bottom: top + height,
-			width,
-			height,
-			x: left,
-			y: top,
-			toJSON: () => ({}),
-		} as DOMRect);
-	};
 
 	const openAndMeasure = async (
 		host: Type<DatePickerAlignHost | DatePickerDefaultAlignHost>,
 		inputs?: { align: 'start' | 'center' | 'end' },
-		triggerLeft?: number,
 	) => {
 		const view = await render(host, { inputs });
-
-		const trigger = view.container.querySelector('hlm-date-picker-input') as HTMLElement;
-		if (triggerLeft !== undefined) {
-			mockTriggerRect(trigger, triggerLeft);
-		}
 
 		view.fixture.componentInstance.datePicker().open();
 		view.detectChanges();
 		await flush();
 		view.detectChanges();
 
+		const trigger = view.container.querySelector('hlm-date-picker-input') as HTMLElement;
 		const pane = document.querySelector('.cdk-overlay-pane') as HTMLElement;
 		expect(pane).toBeTruthy();
 		return { trigger: trigger.getBoundingClientRect(), pane: pane.getBoundingClientRect() };
@@ -93,7 +69,7 @@ describe('HlmDatePicker popup alignment', () => {
 	});
 
 	it('aligns the popup with the end of the trigger', async () => {
-		const { trigger, pane } = await openAndMeasure(DatePickerAlignHost, { align: 'end' }, 800);
+		const { trigger, pane } = await openAndMeasure(DatePickerAlignHost, { align: 'end' });
 		expect(Math.abs(pane.right - trigger.right)).toBeLessThanOrEqual(1);
 	});
 

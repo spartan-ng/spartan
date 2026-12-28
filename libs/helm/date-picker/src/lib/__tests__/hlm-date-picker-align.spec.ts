@@ -15,7 +15,7 @@ const flush = async () => {
 	template: `
 		<div style="padding: 16px">
 			<hlm-date-picker [align]="align()">
-				<hlm-date-picker-input style="display: block; width: 400px" />
+				<hlm-date-picker-input style="display: block; width: 340px" />
 			</hlm-date-picker>
 		</div>
 	`,
@@ -32,7 +32,7 @@ class DatePickerAlignHost {
 	template: `
 		<div style="padding: 16px">
 			<hlm-date-picker>
-				<hlm-date-picker-input style="display: block; width: 400px" />
+				<hlm-date-picker-input style="display: block; width: 340px" />
 			</hlm-date-picker>
 		</div>
 	`,

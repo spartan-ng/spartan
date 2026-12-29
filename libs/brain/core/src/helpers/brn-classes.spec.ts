@@ -1404,5 +1404,23 @@ describe('brnClasses', () => {
 			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
 			expect(element.className).toBe('hidden');
 		});
+
+		it('adopts a pending whole-list replacement when the final server source is destroyed', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(element), injector });
+			});
+			TestBed.tick();
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('hidden border-solid');
+			// queues a batched update, then the whole list is replaced before it runs
+			element.classList.add('hidden');
+			element.className = 'external-class';
+			injector.destroy();
+			await Promise.resolve();
+			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
+			expect(element.className).toBe('external-class');
+		});
 	});
 });

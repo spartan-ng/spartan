@@ -240,6 +240,13 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				restoreTransitionSuppression(manager!);
 			}
 
+			// Adopt a pending outside write while the final server source is still
+			// registered: adoption needs a source to tell its classes from the
+			// replacement's, and the flush below would otherwise overwrite it.
+			if (manager!.isServer && manager!.sources.size === 1 && manager!.sources.has(sourceId)) {
+				adoptOutsideWrite(manager!);
+			}
+
 			// Remove this source from the manager
 			manager!.sources.delete(sourceId);
 			manager!.sortedSources = null;

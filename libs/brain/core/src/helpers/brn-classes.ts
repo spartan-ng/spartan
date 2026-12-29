@@ -67,8 +67,13 @@ interface ElementClassManager {
 	 * The className at registration, refreshed after every tracked classList write. Before the
 	 * first source runs, a different live value means the whole list was replaced from outside
 	 * (`className` or `setAttribute('class', ...)`), so its classes were explicitly requested.
+	 * The hydration observer also detects same-value replacements.
 	 */
 	lastTrackedClassName: string;
+	/** Whether an outside write explicitly replaced the class list before the first adoption */
+	initialOutsideReplacement: boolean;
+	/** Observe same-value writes during hydration, including on targets not in the document yet */
+	initialClassObserver: MutationObserver | null;
 	/** Rendering on the server, so source-owned classes are recorded for hydration */
 	isServer: boolean;
 }
@@ -153,10 +158,23 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				previousTransitionPriority: '',
 				serverOwnedClasses,
 				lastTrackedClassName: element.className,
+				initialOutsideReplacement: false,
+				initialClassObserver: null,
 				isServer: isPlatformServer(platformId),
 			};
 			elementClassManagers.set(element, manager);
 			trackClassList(manager);
+			if (isPlatformBrowser(platformId) && serverOwnedClasses.size > 0) {
+				const pending = manager;
+				// Even a same-value class attribute assignment is an explicit outside request.
+				// Limit this observer to hydration adoption; disconnect before any source writes.
+				pending.zone.runOutsideAngular(() => {
+					pending.initialClassObserver = new MutationObserver(() => {
+						pending.initialOutsideReplacement = true;
+					});
+					pending.initialClassObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
+				});
+			}
 
 			// Setup global observer if needed and register this element. Created outside the zone so
 			// class mutations don't trigger app-wide change detection (and loop if CD writes a class).
@@ -361,7 +379,8 @@ function recordServerOwnedClasses(manager: ElementClassManager): void {
  * the ones only a server source owned: if no client source claims one again it is dropped rather
  * than kept as an external class, unless the static class or a tracked binding wants it too. A
  * whole-list replacement before then (`className`/`setAttribute('class', ...)`, seen as a live
- * value differing from the last tracked one) explicitly requests every class it supplies, so the
+ * value differing from the last tracked one or a class attribute mutation) explicitly requests
+ * every class it supplies, so the
  * server record no longer drops any of them; tracked classList writes refresh the tracked value
  * and do not count as such a replacement. Ownership established before registration (static
  * `class` or `classList.add`) is captured on the server and excluded from the record, so it is
@@ -369,11 +388,21 @@ function recordServerOwnedClasses(manager: ElementClassManager): void {
  */
 function adoptOutsideWrite(manager: ElementClassManager): void {
 	const current = manager.element.className;
-	if (manager.writtenClassName === null && current !== manager.lastTrackedClassName) {
-		manager.serverOwnedClasses.clear();
+	const initial = manager.writtenClassName === null;
+	if (initial) {
+		// Drain records synchronously, before a tracked write or the first effect can consume them.
+		if (manager.initialClassObserver?.takeRecords().length || current !== manager.lastTrackedClassName) {
+			manager.initialOutsideReplacement = true;
+		}
 	}
 	if (manager.sources.size === 0) return;
 	if (current === manager.writtenClassName) return;
+	const replaced = initial && manager.initialOutsideReplacement;
+	if (initial) {
+		manager.initialClassObserver?.disconnect();
+		manager.initialClassObserver = null;
+	}
+	if (replaced) manager.serverOwnedClasses.clear();
 
 	// What the sources put on the element; a class that is also wanted (static or tracked) stays wanted
 	const sourceOutput =
@@ -386,7 +415,7 @@ function adoptOutsideWrite(manager: ElementClassManager): void {
 
 	manager.baseClasses.clear();
 	for (const className of toClassList(current)) {
-		if (fromSources.has(className)) continue;
+		if (!replaced && fromSources.has(className)) continue;
 		if (manager.serverOwnedClasses.has(className) && !wanted.has(className)) continue;
 		manager.baseClasses.add(className);
 	}
@@ -414,6 +443,9 @@ function trackClassList(manager: ElementClassManager): void {
 		adoptOutsideWrite(manager);
 		// Native first: it rejects invalid tokens ('', 'a b') before anything lands in the wanted set
 		nativeWrite();
+		// A tracked classList write already updates wanted ownership; do not count its mutation as
+		// a whole-list replacement on first adoption.
+		manager.initialClassObserver?.takeRecords();
 		apply();
 		manager.lastTrackedClassName = manager.element.className;
 		// Before the first source runs the wanted set is still kept: it decides which source classes stay wanted
@@ -496,6 +528,7 @@ function untrackClassList(element: HTMLElement): void {
 }
 
 function cleanupManager(element: HTMLElement): void {
+	elementClassManagers.get(element)?.initialClassObserver?.disconnect();
 	// Remove from global tracking
 	observedElements.delete(element);
 	elementClassManagers.delete(element);

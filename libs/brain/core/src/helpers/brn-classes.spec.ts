@@ -1348,6 +1348,47 @@ describe('brnClasses', () => {
 			expect(element.className).toBe('border-solid');
 			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid');
 		});
+		it('retains a class explicitly replaced by the whole list before the first source run', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			const state = signal('border-solid');
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef: new ElementRef(element) });
+			});
+			element.className = 'border-solid';
+			await settle();
+			expect(element.className).toBe('border-solid');
+			state.set('');
+			await settle();
+			expect(element.className).toBe('border-solid');
+			element.remove();
+		});
+
+		it('retains the same class list explicitly written before the first source run', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			element.className = 'hidden';
+			await settle();
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('retains a same-value class attribute write followed by a tracked classList write', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			element.setAttribute('class', 'hidden');
+			element.classList.add('external-class');
+			await settle();
+			expect(element.className).toBe('border-solid hidden external-class');
+			element.remove();
+		});
+
 		it('flushes pending user ownership when the final server source is destroyed', async () => {
 			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
 			const element = document.createElement('div');
@@ -1363,6 +1404,5 @@ describe('brnClasses', () => {
 			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
 			expect(element.className).toBe('hidden');
 		});
-
 	});
 });

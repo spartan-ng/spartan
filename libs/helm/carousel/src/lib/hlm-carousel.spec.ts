@@ -33,11 +33,15 @@ describe('HlmCarousel RTL direction', () => {
 });
 
 describe('HlmCarousel arrow keys', () => {
-	const setup = async (dir: Direction, orientation: 'horizontal' | 'vertical' = 'horizontal') => {
+	const setup = async (
+		dir: Direction,
+		orientation: 'horizontal' | 'vertical' = 'horizontal',
+		options: { direction?: Direction } = {},
+	) => {
 		const { fixture } = await render(
 			`
 			<div [dir]="dir" style="width: 200px">
-				<hlm-carousel [orientation]="orientation">
+				<hlm-carousel [orientation]="orientation" [options]="options">
 					<hlm-carousel-content [style]="contentStyle">
 						<hlm-carousel-item style="flex: 0 0 100%">1</hlm-carousel-item>
 						<hlm-carousel-item style="flex: 0 0 100%">2</hlm-carousel-item>
@@ -51,6 +55,7 @@ describe('HlmCarousel arrow keys', () => {
 				componentProperties: {
 					dir,
 					orientation,
+					options,
 					contentStyle: `display: flex; height: 100px; flex-direction: ${orientation === 'vertical' ? 'column' : 'row'}`,
 				},
 			},
@@ -83,6 +88,20 @@ describe('HlmCarousel arrow keys', () => {
 
 		press('ArrowRight');
 		expect(currentSlide()).toBe(0);
+	});
+
+	it('follows an explicit rtl direction in options on an LTR page', async () => {
+		const { press, currentSlide } = await setup('ltr', 'horizontal', { direction: 'rtl' });
+
+		press('ArrowLeft');
+		expect(currentSlide()).toBe(1);
+	});
+
+	it('follows an explicit ltr direction in options on an RTL page', async () => {
+		const { press, currentSlide } = await setup('rtl', 'horizontal', { direction: 'ltr' });
+
+		press('ArrowRight');
+		expect(currentSlide()).toBe(1);
 	});
 
 	it('does not mirror the keys of a vertical carousel in RTL', async () => {

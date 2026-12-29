@@ -17,8 +17,8 @@ import { injectBrnComboboxBase } from './brn-combobox.token';
 		'[attr.data-value]': 'value()',
 		'[attr.data-hidden]': "!visible() ? '' : null",
 		'[attr.aria-selected]': 'active()',
-		'[attr.aria-disabled]': '_disabled()',
-		'[attr.data-disabled]': '_disabled() ? "" : null',
+		'[attr.aria-disabled]': 'disabled',
+		'[attr.data-disabled]': 'disabled ? "" : null',
 		'(click)': 'select()',
 		'(mouseenter)': 'activate()',
 		'(mousedown)': 'onMouseDown($event)',
@@ -48,7 +48,7 @@ export class BrnComboboxItem<T> implements Highlightable {
 
 	/** Expose disabled as a value - used by the Highlightable interface */
 	public get disabled() {
-		return this._disabled();
+		return this._disabled() || this._combobox.disabledState();
 	}
 
 	/** Whether the item is selected. */
@@ -86,7 +86,7 @@ export class BrnComboboxItem<T> implements Highlightable {
 	}
 
 	protected select(): void {
-		if (this._disabled()) {
+		if (this.disabled) {
 			return;
 		}
 
@@ -95,7 +95,7 @@ export class BrnComboboxItem<T> implements Highlightable {
 	}
 
 	protected activate(): void {
-		if (this._disabled()) {
+		if (this.disabled) {
 			return;
 		}
 

@@ -1,3 +1,4 @@
+import { Directionality } from '@angular/cdk/bidi';
 import { type BooleanInput } from '@angular/cdk/coercion';
 import { afterNextRender, booleanAttribute, computed, Directive, ElementRef, inject, input } from '@angular/core';
 import { BrnResizableGroup } from './brn-resizable-group';
@@ -22,6 +23,9 @@ export class BrnResizableHandle {
 
 	/** Host element reference. */
 	private readonly _el = inject(ElementRef<HTMLElement>);
+
+	/** Layout direction, used to mirror the horizontal arrow keys under RTL. */
+	private readonly _dir = inject(Directionality);
 
 	/** Whether a visual handle is rendered inside the separator. */
 	public readonly withHandle = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
@@ -83,13 +87,15 @@ export class BrnResizableHandle {
 
 		let delta = 0;
 		const step = event.shiftKey ? 10 : 1;
+		// The panel order is reversed under RTL, so mirror the delta to keep the handle moving with the arrow.
+		const horizontalStep = this._dir.valueSignal() === 'rtl' ? -step : step;
 
 		switch (event.key) {
 			case 'ArrowLeft':
-				if (layout === 'horizontal') delta = -step;
+				if (layout === 'horizontal') delta = -horizontalStep;
 				break;
 			case 'ArrowRight':
-				if (layout === 'horizontal') delta = step;
+				if (layout === 'horizontal') delta = horizontalStep;
 				break;
 			case 'ArrowUp':
 				if (layout === 'vertical') delta = -step;

@@ -66,9 +66,9 @@ import type { Position, Theme, ToasterProps } from './types';
 						[style]="_toasterStyles()"
 						(blur)="handleBlur($event)"
 						(focus)="handleFocus($event)"
-						(mouseenter)="_expanded.set(true)"
-						(mousemove)="_expanded.set(true)"
-						(mouseleave)="handleMouseLeave()"
+						(pointerenter)="handlePointerEnter($event)"
+						(pointermove)="handlePointerEnter($event)"
+						(pointerleave)="handlePointerLeave($event)"
 						(pointerdown)="handlePointerDown($event)"
 						(pointerup)="_interacting.set(false)"
 					>
@@ -266,7 +266,15 @@ export class BrnSonnerToaster {
 		this._interacting.set(true);
 	}
 
-	handleMouseLeave() {
+	handlePointerEnter(event: PointerEvent) {
+		// A tap also sends compatibility mouse events, but no leave follows it, so expanding
+		// on touch would pause the timers until the next interaction. Only hover expands.
+		if (event.pointerType === 'touch') return;
+		this._expanded.set(true);
+	}
+
+	handlePointerLeave(event: PointerEvent) {
+		if (event.pointerType === 'touch') return;
 		if (!this._interacting()) {
 			this._expanded.set(false);
 		}

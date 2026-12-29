@@ -172,6 +172,14 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				element.style.setProperty('transition', 'none', 'important');
 				manager.transitionsSuppressed = true;
 			}
+		} else if (baseClasses && manager.writtenClassName === null) {
+			// A later registration can be the first one able to read the target's static class
+			// (an earlier `elementRef` registration from another host could not). Before the first
+			// source runs that static ownership still wins over the server record.
+			for (const className of toClassList(baseClasses)) {
+				manager.baseClasses.add(className);
+				manager.serverOwnedClasses.delete(className);
+			}
 		}
 
 		// Assign order once at registration time
@@ -300,8 +308,6 @@ function updateElement(manager: ElementClassManager): void {
 	// Get classes from all sources, sorted by registration order (later takes precedence)
 	manager.sortedSources ??= Array.from(manager.sources.values()).sort((a, b) => a.order - b.order);
 
-	if (manager.isServer) recordServerOwnedClasses(manager);
-
 	// Sources first, then the base classes: the merge lets a later class win, so base classes take precedence
 	const toMerge: string[] = [];
 	for (const source of manager.sortedSources) {
@@ -318,14 +324,23 @@ function updateElement(manager: ElementClassManager): void {
 		manager.element.className = classesToApply;
 	}
 	manager.writtenClassName = manager.element.className;
+	if (manager.isServer) recordServerOwnedClasses(manager);
 }
 
-/** Records exclusively source-owned classes (also ones the merge drops) for the hydrating client */
+/**
+ * Records the exclusively source-owned classes that reached the server DOM for the hydrating
+ * client. A source class the merge dropped is not in the server HTML, so it is not recorded:
+ * if a binding or the user supplies it before the client registers, that ownership is theirs.
+ * Likewise a class already wanted before registration on the server (a static `class`, or a
+ * `classList.add` before `classes()` ran) sits in the base classes and is never recorded, so
+ * hydration keeps it even when no client source returns it again.
+ */
 function recordServerOwnedClasses(manager: ElementClassManager): void {
+	const rendered = new Set(toClassList(manager.element.className));
 	const owned = new Set<string>();
 	for (const source of manager.sortedSources ?? []) {
 		for (const className of toClassList(source.text)) {
-			if (!manager.baseClasses.has(className)) owned.add(className);
+			if (!manager.baseClasses.has(className) && rendered.has(className)) owned.add(className);
 		}
 	}
 	const value = [...owned].join(' ');
@@ -346,7 +361,9 @@ function recordServerOwnedClasses(manager: ElementClassManager): void {
  * whole-list replacement before then (`className`/`setAttribute('class', ...)`, seen as a live
  * value differing from the last tracked one) explicitly requests every class it supplies, so the
  * server record no longer drops any of them; tracked classList writes refresh the tracked value
- * and do not count as such a replacement.
+ * and do not count as such a replacement. Ownership established before registration (static
+ * `class` or `classList.add`) is captured on the server and excluded from the record, so it is
+ * adopted here like any other external class.
  */
 function adoptOutsideWrite(manager: ElementClassManager): void {
 	const current = manager.element.className;

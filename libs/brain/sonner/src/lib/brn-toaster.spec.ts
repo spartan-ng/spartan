@@ -440,4 +440,33 @@ describe('Toaster', () => {
 		expect(action).toContainHTML('Action');
 		expect(action?.getAttribute('data-toast-type')).toBe('success');
 	});
+
+	it('should not expand on touch, but should expand and collapse on mouse hover', async () => {
+		const { user, trigger, container, fixture } = await setup({
+			callback: (toast) => toast('Hello world'),
+		});
+		await user.click(trigger);
+		const list = container.querySelector('[data-sonner-toaster]');
+		const toastEl = container.querySelector('[data-sonner-toast]');
+		expect(list).not.toBeNull();
+		expect(toastEl).toHaveAttribute('data-expanded', 'false');
+
+		const dispatchPointer = async (type: string, pointerType: string) => {
+			const event = new Event(type, { bubbles: true });
+			Object.defineProperty(event, 'pointerType', { value: pointerType });
+			list?.dispatchEvent(event);
+			await fixture.whenStable();
+		};
+
+		// a tap must not expand the list, otherwise the timers stay paused with no leave event
+		await dispatchPointer('pointerenter', 'touch');
+		await dispatchPointer('pointermove', 'touch');
+		expect(toastEl).toHaveAttribute('data-expanded', 'false');
+
+		await dispatchPointer('pointerenter', 'mouse');
+		expect(toastEl).toHaveAttribute('data-expanded', 'true');
+
+		await dispatchPointer('pointerleave', 'mouse');
+		expect(toastEl).toHaveAttribute('data-expanded', 'false');
+	});
 });

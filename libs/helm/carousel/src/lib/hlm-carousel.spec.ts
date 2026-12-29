@@ -1,9 +1,10 @@
-import { Directionality } from '@angular/cdk/bidi';
+import { BidiModule, type Direction, Directionality } from '@angular/cdk/bidi';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { render } from '@testing-library/angular';
 import { HlmCarousel } from './hlm-carousel';
 import { HlmCarouselContent } from './hlm-carousel-content';
+import { HlmCarouselItem } from './hlm-carousel-item';
 
 describe('HlmCarousel RTL direction', () => {
 	const setup = async () => {
@@ -28,5 +29,66 @@ describe('HlmCarousel RTL direction', () => {
 		detectChanges();
 
 		expect(carousel._emblaOptions().direction).toBe('rtl');
+	});
+});
+
+describe('HlmCarousel arrow keys', () => {
+	const setup = async (dir: Direction, orientation: 'horizontal' | 'vertical' = 'horizontal') => {
+		const { fixture } = await render(
+			`
+			<div [dir]="dir" style="width: 200px">
+				<hlm-carousel [orientation]="orientation">
+					<hlm-carousel-content [style]="contentStyle">
+						<hlm-carousel-item style="flex: 0 0 100%">1</hlm-carousel-item>
+						<hlm-carousel-item style="flex: 0 0 100%">2</hlm-carousel-item>
+						<hlm-carousel-item style="flex: 0 0 100%">3</hlm-carousel-item>
+					</hlm-carousel-content>
+				</hlm-carousel>
+			</div>
+			`,
+			{
+				imports: [BidiModule, HlmCarousel, HlmCarouselContent, HlmCarouselItem],
+				componentProperties: {
+					dir,
+					orientation,
+					contentStyle: `display: flex; height: 100px; flex-direction: ${orientation === 'vertical' ? 'column' : 'row'}`,
+				},
+			},
+		);
+		const carousel = fixture.debugElement.query(By.directive(HlmCarousel));
+		await vi.waitFor(() => expect(carousel.componentInstance.slideCount()).toBe(3));
+
+		const press = (key: string) =>
+			carousel.nativeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		// Read the slide from Embla: the wrapper throttles its events, so `currentSlide` can miss a quick second press.
+		const embla = carousel.componentInstance._emblaCarousel().emblaApi;
+		return { press, currentSlide: () => embla.selectedScrollSnap() };
+	};
+
+	it('moves to the next slide with ArrowRight in LTR', async () => {
+		const { press, currentSlide } = await setup('ltr');
+
+		press('ArrowRight');
+		expect(currentSlide()).toBe(1);
+
+		press('ArrowLeft');
+		expect(currentSlide()).toBe(0);
+	});
+
+	it('moves to the next slide with ArrowLeft in RTL', async () => {
+		const { press, currentSlide } = await setup('rtl');
+
+		press('ArrowLeft');
+		expect(currentSlide()).toBe(1);
+
+		press('ArrowRight');
+		expect(currentSlide()).toBe(0);
+	});
+
+	it('does not mirror the keys of a vertical carousel in RTL', async () => {
+		const { press, currentSlide } = await setup('rtl', 'vertical');
+
+		press('ArrowRight');
+		expect(currentSlide()).toBe(1);
 	});
 });

@@ -228,6 +228,8 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 
 			// If no more sources, clean up the manager
 			if (manager!.sources.size === 0) {
+				// Flush pending server-side user ownership while the manager can still record it.
+				if (manager!.isServer && manager!.updateQueued) updateElementOutsideAngular(manager!);
 				cleanupManager(element);
 			} else {
 				// Update element without this source's classes

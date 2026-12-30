@@ -88,7 +88,9 @@ export class HlmCarousel {
 
 	protected onKeydown(event: KeyboardEvent) {
 		// Slides run right to left under RTL, so the next slide is on the left.
-		const isRtl = this.orientation() === 'horizontal' && this._emblaOptions().direction === 'rtl';
+		// Read the options from the engine, because a matching breakpoint can change them.
+		const options = this._emblaCarousel().emblaApi?.internalEngine().options ?? this._emblaOptions();
+		const isRtl = options.axis === 'x' && options.direction === 'rtl';
 
 		if (event.key === (isRtl ? 'ArrowRight' : 'ArrowLeft')) {
 			event.preventDefault();

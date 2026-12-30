@@ -2,6 +2,7 @@ import { BidiModule, type Direction, Directionality } from '@angular/cdk/bidi';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { render } from '@testing-library/angular';
+import type { EmblaOptionsType } from 'embla-carousel';
 import { HlmCarousel } from './hlm-carousel';
 import { HlmCarouselContent } from './hlm-carousel-content';
 import { HlmCarouselItem } from './hlm-carousel-item';
@@ -36,7 +37,8 @@ describe('HlmCarousel arrow keys', () => {
 	const setup = async (
 		dir: Direction,
 		orientation: 'horizontal' | 'vertical' = 'horizontal',
-		options: { direction?: Direction } = {},
+		options: Omit<EmblaOptionsType, 'axis'> = {},
+		flexDirection = orientation === 'vertical' ? 'column' : 'row',
 	) => {
 		const { fixture } = await render(
 			`
@@ -56,7 +58,7 @@ describe('HlmCarousel arrow keys', () => {
 					dir,
 					orientation,
 					options,
-					contentStyle: `display: flex; height: 100px; flex-direction: ${orientation === 'vertical' ? 'column' : 'row'}`,
+					contentStyle: `display: flex; height: 100px; flex-direction: ${flexDirection}`,
 				},
 			},
 		);
@@ -102,6 +104,33 @@ describe('HlmCarousel arrow keys', () => {
 
 		press('ArrowRight');
 		expect(currentSlide()).toBe(1);
+	});
+
+	it('follows the direction of a matching breakpoint', async () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+		try {
+			const { press, currentSlide } = await setup('rtl', 'horizontal', {
+				breakpoints: { '(min-width: 1px)': { direction: 'ltr' } },
+			});
+
+			press('ArrowRight');
+			expect(currentSlide()).toBe(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('follows the axis of a matching breakpoint', async () => {
+		vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+		try {
+			const options = { breakpoints: { '(min-width: 1px)': { axis: 'y' as const } } };
+			const { press, currentSlide } = await setup('rtl', 'horizontal', options, 'column');
+
+			press('ArrowRight');
+			expect(currentSlide()).toBe(1);
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 
 	it('does not mirror the keys of a vertical carousel in RTL', async () => {

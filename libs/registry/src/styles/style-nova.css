@@ -275,7 +275,7 @@
 
 	/* MARK: Button Group */
 	.spartan-button-group {
-		@apply has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-lg;
+		@apply has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-e-lg;
 	}
 
 	.spartan-button-group-orientation-horizontal {
@@ -998,7 +998,7 @@
 	}
 
 	.spartan-navigation-menu-trigger-icon {
-		@apply relative top-px ml-1 size-3 transition duration-300 group-data-open/navigation-menu-trigger:rotate-180;
+		@apply relative top-px ms-1 size-3 transition duration-300 group-data-open/navigation-menu-trigger:rotate-180;
 	}
 
 	.spartan-navigation-menu-popup {
@@ -1513,7 +1513,7 @@
 	}
 
 	.spartan-trace-icon {
-		@apply size-4 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] [[data-slot=trace-title]~&]:-ml-1;
+		@apply size-4 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] [[data-slot=trace-title]~&]:-ms-1;
 	}
 
 	.spartan-trace-collapsible-content {
@@ -1521,7 +1521,7 @@
 	}
 
 	.spartan-trace-collapsible-content-inner {
-		@apply mt-2 mb-1 ml-[calc(--spacing(2)-1px)] border-l pr-1 pl-4 leading-relaxed;
+		@apply ms-[calc(--spacing(2)-1px)] mt-2 mb-1 border-s ps-4 pe-1 leading-relaxed;
 	}
 
 	/* MARK: Input Group */

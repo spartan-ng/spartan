@@ -1,3 +1,8 @@
+## <small>1.11.5 (2026-12-30)</small>
+
+- Merge pull request #1743 from mnkprs/fix/dialog-disable-close-1682 ([ae0c10b](https://github.com/spartan-ng/spartan/commit/ae0c10b)), closes [#1743](https://github.com/spartan-ng/spartan/issues/1743)
+- fix(dialog): honour disableClose changes while the dialog is open ([b1b43d1](https://github.com/spartan-ng/spartan/commit/b1b43d1)), closes [#1682](https://github.com/spartan-ng/spartan/issues/1682)
+
 ## <small>1.11.4 (2026-12-30)</small>
 
 - Merge pull request #2008 from Oussemasahbeni/fix/vega-rtl ([6024c88](https://github.com/spartan-ng/spartan/commit/6024c88)), closes [#2008](https://github.com/spartan-ng/spartan/issues/2008)

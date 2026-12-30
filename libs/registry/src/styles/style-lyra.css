@@ -897,7 +897,7 @@
 	}
 
 	.spartan-navigation-menu-trigger-icon {
-		@apply relative top-px ml-1 size-3 transition duration-300 group-data-open/navigation-menu-trigger:rotate-180;
+		@apply relative top-px ms-1 size-3 transition duration-300 group-data-open/navigation-menu-trigger:rotate-180;
 	}
 
 	.spartan-navigation-menu-popup {
@@ -1412,7 +1412,7 @@
 	}
 
 	.spartan-trace-icon {
-		@apply size-3.5 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(3.5)] [[data-slot=trace-title]~&]:-ml-1;
+		@apply size-3.5 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(3.5)] [[data-slot=trace-title]~&]:-ms-1;
 	}
 
 	.spartan-trace-collapsible-content {
@@ -1420,7 +1420,7 @@
 	}
 
 	.spartan-trace-collapsible-content-inner {
-		@apply mt-2 mb-1 ml-[calc(--spacing(1.75)-1px)] border-l pr-1 pl-3.75 leading-relaxed;
+		@apply ms-[calc(--spacing(1.75)-1px)] mt-2 mb-1 border-s ps-3.75 pe-1 leading-relaxed;
 	}
 
 	/* MARK: Input Group */

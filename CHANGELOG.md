@@ -1,3 +1,8 @@
+## <small>1.11.4 (2026-12-30)</small>
+
+- Merge pull request #2008 from Oussemasahbeni/fix/vega-rtl ([6024c88](https://github.com/spartan-ng/spartan/commit/6024c88)), closes [#2008](https://github.com/spartan-ng/spartan/issues/2008)
+- fix(cli): update margin and padding utilities for RTL support ([3ad0a59](https://github.com/spartan-ng/spartan/commit/3ad0a59))
+
 ## <small>1.11.3 (2026-12-07)</small>
 
 - Merge pull request #1957 from spartan-ng/beta ([fee03dc](https://github.com/spartan-ng/spartan/commit/fee03dc)), closes [#1957](https://github.com/spartan-ng/spartan/issues/1957)

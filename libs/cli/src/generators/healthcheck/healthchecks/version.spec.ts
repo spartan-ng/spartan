@@ -51,6 +51,43 @@ describe('versionHealthcheck', () => {
 		expect(packageJson.devDependencies['@spartan-ng/cli']).toBe('^2.0.0');
 	});
 
+	it('uses the oldest allowed latest version when min-release-age is configured', async () => {
+		tree.write('.npmrc', 'min-release-age=7\n');
+		writeJson(tree, 'package.json', {
+			dependencies: { '@spartan-ng/brain': '^1.0.0', '@spartan-ng/cli': '^1.0.0' },
+		});
+
+		const now = Date.now();
+		const recent = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString();
+		const eligible = new Date(now - 10 * 24 * 60 * 60 * 1000).toISOString();
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					'dist-tags': { latest: '2.0.0' },
+					versions: {
+						'1.0.0': { version: '1.0.0' },
+						'1.5.0': { version: '1.5.0' },
+						'2.0.0': { version: '2.0.0' },
+					},
+					time: {
+						'1.0.0': eligible,
+						'1.5.0': eligible,
+						'2.0.0': recent,
+					},
+				}),
+			}),
+		);
+
+		await expect(versionHealthcheck.fix?.(tree, { importAlias: '@spartan-ng/helm' })).resolves.toBe(true);
+
+		const packageJson = JSON.parse(tree.read('package.json', 'utf-8') ?? '{}');
+		expect(packageJson.dependencies['@spartan-ng/brain']).toBe('^1.5.0');
+		expect(packageJson.dependencies['@spartan-ng/cli']).toBe('^1.5.0');
+	});
+
 	it('skips when there is no package.json', async () => {
 		tree.delete('package.json');
 		const failure = vi.fn();
@@ -60,5 +97,62 @@ describe('versionHealthcheck', () => {
 
 		expect(skip).toHaveBeenCalledWith('No package.json found.');
 		expect(failure).not.toHaveBeenCalled();
+	});
+
+	it('does not downgrade installed packages or select prereleases over stable latest', async () => {
+		tree.write('.npmrc', 'min-release-age=7\n');
+		writeJson(tree, 'package.json', {
+			dependencies: { '@spartan-ng/brain': '^2.0.0', '@spartan-ng/cli': '^1.0.0' },
+		});
+
+		const now = Date.now();
+		const recent = new Date(now - 1 * 24 * 60 * 60 * 1000).toISOString();
+		const eligible = new Date(now - 10 * 24 * 60 * 60 * 1000).toISOString();
+
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: true,
+				json: async () => ({
+					'dist-tags': { latest: '2.0.0', next: '2.1.0-beta.1' },
+					versions: {
+						'1.0.0': { version: '1.0.0' },
+						'1.5.0': { version: '1.5.0' },
+						'2.0.0-beta.1': { version: '2.0.0-beta.1' },
+						'2.0.0': { version: '2.0.0' },
+					},
+					time: {
+						'1.0.0': eligible,
+						'1.5.0': eligible,
+						'2.0.0-beta.1': eligible,
+						'2.0.0': recent,
+					},
+				}),
+			}),
+		);
+
+		await expect(versionHealthcheck.fix?.(tree, { importAlias: '@spartan-ng/helm' })).resolves.toBe(true);
+
+		const packageJson = JSON.parse(tree.read('package.json', 'utf-8') ?? '{}');
+		expect(packageJson.dependencies['@spartan-ng/brain']).toBe('^2.0.0');
+		expect(packageJson.dependencies['@spartan-ng/cli']).toBe('^1.5.0');
+	});
+
+	it('reports fetch failure instead of policy failure when offline with min-release-age active', async () => {
+		tree.write('.npmrc', 'min-release-age=7\n');
+		writeJson(tree, 'package.json', {
+			dependencies: { '@spartan-ng/brain': '^1.0.0', '@spartan-ng/cli': '^1.0.0' },
+		});
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+		const failure = vi.fn();
+		const skip = vi.fn();
+
+		await versionHealthcheck.detect(tree, failure, skip, { importAlias: '@spartan-ng/helm' });
+
+		expect(failure).toHaveBeenCalledWith(
+			expect.stringContaining('Failed to fetch metadata'),
+			HealthcheckSeverity.Error,
+			false,
+		);
 	});
 });

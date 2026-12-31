@@ -22,6 +22,7 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 						captionLayout="dropdown"
 						[formField]="form.birthday"
 						[autoCloseOnSelect]="true"
+						[allowDeselect]="false"
 					>
 						<hlm-date-picker-trigger buttonId="date-birthday">Pick a date</hlm-date-picker-trigger>
 					</hlm-date-picker>

@@ -12,10 +12,22 @@ const brightness = () => cy.get('input[aria-label="Brightness"]');
 const hueThumb = () => cy.get('hlm-color-hue [role="slider"]');
 const code = () => cy.get('hlm-color-code input');
 
+/** Opens the picker and waits for its opening animation: the geometry and the contrast before are others. */
 const openPicker = () => {
 	trigger().click();
-	dialog().should('be.visible');
+	dialog()
+		.should('be.visible')
+		.then(([element]) => {
+			const animations = element.getAnimations({ subtree: true });
+			return cy.wrap(Promise.all(animations.map((animation) => animation.finished)), { log: false });
+		});
 };
+
+/** The value of a handle within what a pixel of a drag is worth: less than a percent, or two degrees. */
+const near =
+	(value: number, by = 1) =>
+	(handle: JQuery<HTMLElement>) =>
+		expect(Number(handle.val() || handle.attr('aria-valuenow'))).to.be.closeTo(value, by);
 
 type Point = { clientX: number; clientY: number };
 
@@ -86,15 +98,15 @@ describe('color picker', () => {
 					{
 						to: at(0.25, 0.25),
 						then: () => {
-							saturation().should('have.value', '25').and('have.focus');
-							brightness().should('have.value', '75');
+							saturation().should(near(25)).and('have.focus');
+							brightness().should(near(75));
 						},
 					},
 					{
 						to: at(0.5, 0.5),
 						then: () => {
-							saturation().should('have.value', '50');
-							brightness().should('have.value', '50');
+							saturation().should(near(50));
+							brightness().should(near(50));
 						},
 					},
 					// Past the corner the handle stays at it.
@@ -118,14 +130,9 @@ describe('color picker', () => {
 
 				drag(hueThumb, [
 					{ to: at(137 / 360), then: () => hueThumb().should('have.focus') },
-					{
-						to: at(0.5),
-						then: () => {
-							hueThumb().should('have.attr', 'aria-valuenow', '180');
-							trigger().should('contain.text', '#1A7F7F');
-						},
-					},
-					{ to: at(0), then: () => trigger().should('contain.text', '#7F1A1A') },
+					{ to: at(0.5), then: () => hueThumb().should(near(180, 2)) },
+					// Past the edge the handle stays at it.
+					{ to: at(-0.1), then: () => trigger().should('contain.text', '#7F1A1A') },
 				]);
 			});
 		});

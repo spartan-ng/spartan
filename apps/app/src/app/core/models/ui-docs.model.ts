@@ -35,6 +35,7 @@ export type Primitives =
 	| 'chart'
 	| 'checkbox'
 	| 'collapsible'
+	| 'color-picker'
 	| 'command'
 	| 'context-menu'
 	| 'date-picker'

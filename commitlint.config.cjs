@@ -27,6 +27,7 @@ module.exports = {
 				'cli',
 				'code-block',
 				'collapsible',
+				'color-picker',
 				'combobox',
 				'command',
 				'context-menu',

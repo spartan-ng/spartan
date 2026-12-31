@@ -20,6 +20,7 @@ export const primitiveDependencies: Record<Primitive, Primitive[]> = {
 	checkbox: ['utils'],
 	'code-block': ['utils', 'button'],
 	collapsible: ['utils'],
+	'color-picker': ['utils', 'button', 'field', 'input', 'popover', 'tooltip'],
 	combobox: ['utils', 'input-group', 'button'],
 	command: ['utils', 'button', 'input-group', 'dialog'],
 	'context-menu': ['utils', 'dropdown-menu'],

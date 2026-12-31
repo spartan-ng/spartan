@@ -18,6 +18,7 @@ export type Primitive =
 	| 'checkbox'
 	| 'code-block'
 	| 'collapsible'
+	| 'color-picker'
 	| 'combobox'
 	| 'command'
 	| 'context-menu'

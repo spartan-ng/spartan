@@ -45,6 +45,7 @@ What kind of change does this PR introduce?
 - [ ] checkbox
 - [ ] code-block
 - [ ] collapsible
+- [ ] color-picker
 - [ ] combobox
 - [ ] command
 - [ ] context-menu

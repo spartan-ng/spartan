@@ -64,6 +64,7 @@
 		"@trpc/server": "10.45.2",
 		"class-variance-authority": "^0.7.1",
 		"cn": "^0.5.2",
+		"colord": "^2.14.1",
 		"drizzle-orm": "^0.33.0",
 		"embla-carousel-angular": "21.0.0",
 		"embla-carousel-autoplay": "^8.6.0",

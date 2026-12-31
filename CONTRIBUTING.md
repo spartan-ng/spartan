@@ -195,6 +195,7 @@ The following is the list of supported scopes:
 - **carousel**
 - **checkbox**
 - **collapsible**
+- **color-picker**
 - **combobox**
 - **command**
 - **context-menu**

@@ -50,6 +50,7 @@ export const HLM_DATE_PICKER_VALUE_ACCESSOR = {
 					[min]="minDate()"
 					[max]="maxDate()"
 					[disabled]="_disabled()"
+					[allowDeselect]="allowDeselect()"
 					(dateChange)="_handleChange($event)"
 				/>
 				<ng-content select="[hlmDatePickerFooter]" />
@@ -87,6 +88,14 @@ export class HlmDatePicker<T> implements BrnDatePickerBase<T>, ControlValueAcces
 	public readonly defaultFocusedDate = input<T>();
 
 	protected readonly _mutableDate = linkedSignal(this.date);
+
+	/**
+	 * Whether picking the selected date clears the value. When `false`, picking the selected date
+	 * selects that day again, and the picker still closes if `autoCloseOnSelect` is set.
+	 */
+	public readonly allowDeselect = input<boolean, BooleanInput>(true, {
+		transform: booleanAttribute,
+	});
 
 	/** If true, the date picker will close when a date is selected. */
 	public readonly autoCloseOnSelect = input<boolean, BooleanInput>(this._config.autoCloseOnSelect, {

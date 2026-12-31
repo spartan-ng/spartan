@@ -7,12 +7,21 @@ export interface BrnPopoverConfig {
 	align: BrnPopoverAlign;
 	sideOffset: number;
 	offsetX: number;
+	/** Minimum distance in px between the overlay and the viewport edge. */
+	viewportMargin: number;
+	/** Whether the overlay may shift to stay inside the viewport when no position fits. */
+	push: boolean;
+	/** When `push` is enabled, keep the pushed offset while scrolling so the panel follows its anchor. */
+	lockedPosition: boolean;
 }
 
 const defaultConfig: BrnPopoverConfig = {
 	align: 'center',
 	sideOffset: 0,
 	offsetX: 0,
+	viewportMargin: 8,
+	push: false,
+	lockedPosition: true,
 };
 
 const BrnPopoverConfigToken = new InjectionToken<BrnPopoverConfig>('BrnPopoverConfig');

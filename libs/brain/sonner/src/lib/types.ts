@@ -200,6 +200,20 @@ export type ToasterProps = {
 	closeButton: boolean;
 
 	/**
+	 * Accessible label of the toasts' close button.
+	 *
+	 * @default 'Close toast'
+	 */
+	closeButtonAriaLabel: string;
+
+	/**
+	 * Accessible label of the notifications region, followed by the hotkey.
+	 *
+	 * @default 'Notifications'
+	 */
+	containerAriaLabel: string;
+
+	/**
 	 * These will act as default options for all toasts.
 	 *
 	 * @default {}

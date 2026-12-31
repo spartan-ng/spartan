@@ -64,7 +64,7 @@ function joinClasses(...classes: (string | undefined)[]): string {
 	template: `
 		@if (_closeButton() && !toast().component) {
 			<button
-				aria-label="Close toast"
+				[attr.aria-label]="closeButtonAriaLabel()"
 				[attr.data-disabled]="_disabled()"
 				data-close-button
 				(click)="onCloseButtonClick()"
@@ -189,6 +189,7 @@ export class BrnSonnerToast implements AfterViewInit, OnDestroy {
 	public readonly expandByDefault = input.required<ToastProps['expandByDefault']>();
 	public readonly closeButton = input.required<ToastProps['closeButton']>();
 	public readonly interacting = input.required<ToastProps['interacting']>();
+	public readonly closeButtonAriaLabel = input('Close toast');
 	public readonly cancelButtonStyle = input<ToastProps['cancelButtonStyle']>();
 	public readonly actionButtonStyle = input<ToastProps['actionButtonStyle']>();
 	public readonly duration = input<ToastProps['duration']>(this._config.toastLifetime);

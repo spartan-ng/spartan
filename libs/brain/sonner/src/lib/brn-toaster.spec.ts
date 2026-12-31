@@ -14,6 +14,8 @@ export type ToastTestInputs = {
 	callback: ToastFn;
 	theme?: ToasterProps['theme'];
 	closeButton?: ToasterProps['closeButton'];
+	closeButtonAriaLabel?: ToasterProps['closeButtonAriaLabel'];
+	containerAriaLabel?: ToasterProps['containerAriaLabel'];
 };
 
 @Component({
@@ -21,7 +23,12 @@ export type ToastTestInputs = {
 	imports: [BrnSonnerToaster, BrnToastAction],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<brn-sonner-toaster [theme]="theme()" [closeButton]="closeButton()">
+		<brn-sonner-toaster
+			[theme]="theme()"
+			[closeButton]="closeButton()"
+			[closeButtonAriaLabel]="closeButtonAriaLabel()"
+			[containerAriaLabel]="containerAriaLabel()"
+		>
 			<ng-template #successIcon>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -59,6 +66,8 @@ export class ToasterTestComponent {
 	public readonly callback = input.required<ToastTestInputs['callback']>();
 	public readonly theme = input<ToasterProps['theme']>('light');
 	public readonly closeButton = input<ToasterProps['closeButton']>(false);
+	public readonly closeButtonAriaLabel = input<ToasterProps['closeButtonAriaLabel']>('Close toast');
+	public readonly containerAriaLabel = input<ToasterProps['containerAriaLabel']>('Notifications');
 
 	onClick() {
 		this.callback()(toast);
@@ -364,6 +373,31 @@ describe('Toaster', () => {
 		await user.click(trigger);
 		const closeButton = container.querySelector('[data-close-button]');
 		expect(closeButton).not.toBeNull();
+	});
+
+	it('should label the region and the close button in English by default', async () => {
+		const { container } = await render(`<brn-sonner-toaster closeButton />`, {
+			imports: [BrnSonnerToaster],
+			providers: [provideZonelessChangeDetection()],
+		});
+
+		toast('Hello world');
+		await waitFor(() => expect(container.querySelector('[data-close-button]')).not.toBeNull());
+		expect(container.querySelector('section')).toHaveAttribute('aria-label', 'Notifications alt+T');
+		expect(container.querySelector('[data-close-button]')).toHaveAttribute('aria-label', 'Close toast');
+	});
+
+	it('should use the given labels for the region and the close button', async () => {
+		const { user, trigger, container } = await setup({
+			callback: (toast) => toast('Bonjour'),
+			closeButton: true,
+			closeButtonAriaLabel: 'Fermer la notification',
+			containerAriaLabel: 'Notifications (FR)',
+		});
+
+		await user.click(trigger);
+		expect(container.querySelector('section')).toHaveAttribute('aria-label', 'Notifications (FR) alt+T');
+		expect(container.querySelector('[data-close-button]')).toHaveAttribute('aria-label', 'Fermer la notification');
 	});
 
 	it('should not show close button if the toast has closeButton false', async () => {

@@ -19,6 +19,8 @@ export type BrnDialogOptions = {
 	backdropClass: string | string[];
 	direction?: Direction;
 	closeOnOutsidePointerEvents: boolean;
+	/** Whether the dialog closes when the user goes backwards/forwards in history. */
+	closeOnNavigation: boolean;
 	disableClose: boolean;
 	hasBackdrop: boolean;
 	id: string;

@@ -81,6 +81,7 @@ export class BrnDialogService {
 			scrollStrategy,
 			restoreFocus: mergedOptions.restoreFocus,
 			disableClose: true,
+			closeOnNavigation: mergedOptions.closeOnNavigation ?? this._defaultOptions.closeOnNavigation,
 			autoFocus: mergedOptions.autoFocus,
 			ariaDescribedBy: mergedOptions.ariaDescribedBy,
 			ariaLabelledBy:

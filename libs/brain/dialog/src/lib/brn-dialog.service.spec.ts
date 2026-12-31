@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { Location } from '@angular/common';
+import type { SpyLocation } from '@angular/common/testing';
+import { ChangeDetectionStrategy, Component, Directive } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrnPopover, BrnPopoverContent } from '@spartan-ng/brain/popover';
 import { BrnSelectImports } from '@spartan-ng/brain/select';
 import { fireEvent, render, screen, waitFor } from '@testing-library/angular';
 import { BrnDialogImports } from '../index';
+import { provideBrnDialogDefaultOptions } from './brn-dialog-token';
 import { BrnDialogService } from './brn-dialog.service';
 
 @Component({
@@ -13,6 +16,13 @@ import { BrnDialogService } from './brn-dialog.service';
 	`,
 })
 class DialogContent {}
+
+/** Provides its own dialog defaults, as the helm wrappers do. */
+@Directive({
+	selector: '[brnTestDialogDefaults]',
+	providers: [provideBrnDialogDefaultOptions({ role: 'alertdialog' })],
+})
+class BrnTestDialogDefaults {}
 
 /** CDK's outside-click dispatcher records the target on `pointerdown` and emits on the following `click`. */
 const pointerClick = (target: Element) => {
@@ -45,6 +55,61 @@ describe('BrnDialogService', () => {
 
 		expect(dialog.state()).toBe('closed');
 	});
+
+	it('closes a dialog on history navigation by default', () => {
+		const dialog = TestBed.inject(BrnDialogService).open(DialogContent);
+
+		window.dispatchEvent(new PopStateEvent('popstate'));
+
+		expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+		dialog.forceClose();
+	});
+
+	it('keeps a dialog open on history navigation when closeOnNavigation is false', () => {
+		const dialog = TestBed.inject(BrnDialogService).open(DialogContent, undefined, undefined, {
+			closeOnNavigation: false,
+		});
+
+		window.dispatchEvent(new PopStateEvent('popstate'));
+
+		expect(document.querySelector('.cdk-overlay-pane')).not.toBeNull();
+		expect(dialog.state()).toBe('open');
+	});
+
+	it('uses the default when closeOnNavigation is passed as undefined', () => {
+		TestBed.inject(BrnDialogService).open(DialogContent, undefined, undefined, { closeOnNavigation: undefined });
+
+		window.dispatchEvent(new PopStateEvent('popstate'));
+
+		expect(document.querySelector('.cdk-overlay-pane')).toBeNull();
+	});
+
+	it.each([
+		{ appValue: undefined, binding: '', open: false },
+		{ appValue: false, binding: '', open: true },
+		{ appValue: false, binding: '[closeOnNavigation]="true"', open: false },
+	])(
+		'resolves closeOnNavigation below local defaults (app: $appValue, binding: "$binding")',
+		async ({ appValue, binding, open }) => {
+			await render(
+				`
+				<brn-dialog brnTestDialogDefaults state="open" ${binding}>
+					<p *brnDialogContent>Dialog content</p>
+				</brn-dialog>
+			`,
+				{
+					imports: [BrnDialogImports, BrnTestDialogDefaults],
+					providers: appValue === undefined ? [] : [provideBrnDialogDefaultOptions({ closeOnNavigation: appValue })],
+				},
+			);
+			await screen.findByRole('alertdialog');
+
+			// `render` replaces Location with a spy, which does not listen to the window.
+			(TestBed.inject(Location) as SpyLocation).simulateUrlPop('/');
+
+			expect(document.querySelector('.cdk-overlay-pane') !== null).toBe(open);
+		},
+	);
 
 	it('closes only the top dialog when the backdrop of a stacked dialog is clicked', () => {
 		const service = TestBed.inject(BrnDialogService);

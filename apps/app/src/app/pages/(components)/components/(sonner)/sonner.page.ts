@@ -89,6 +89,22 @@ export const routeMeta: RouteMeta = {
 				<spartan-code [code]="_defaultSkeleton" />
 			</div>
 
+			<spartan-section-sub-heading id="progress">Dismissal progress</spartan-section-sub-heading>
+			<p class="${hlmP}">
+				The countdown bar is off by default. Enable it for all timed toasts through
+				<code class="${hlmCode}">toastOptions</code>
+				as shown below. Set
+				<code class="${hlmCode}">showProgress</code>
+				on an individual toast to override that default. Both the countdown bar and auto-dismiss timer pause while the
+				toast contains keyboard focus or the tab is hidden.
+			</p>
+			<spartan-code class="mt-6" [code]="_progressTemplate" />
+			<spartan-code class="mt-6" [code]="_progressExample" />
+			<p class="${hlmP}">
+				The bar pauses with the dismissal timer and resets when the toast is updated. Persistent toasts and pending
+				promise toasts do not show the bar.
+			</p>
+
 			<spartan-section-sub-heading id="examples">Examples</spartan-section-sub-heading>
 			<h3 id="types" spartanH4>Types</h3>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
@@ -141,4 +157,7 @@ export default class SonnerPage {
 	protected readonly _defaultImports = defaultImports;
 	protected readonly _defaultTemplate = defaultTemplate;
 	protected readonly _appConfigCode = appConfigCode;
+	protected readonly _progressTemplate = `<hlm-toaster [toastOptions]="{ showProgress: true }" />`;
+	protected readonly _progressExample = `toast('Changes saved', { showProgress: true });
+toast('No countdown bar for this toast', { showProgress: false });`;
 }

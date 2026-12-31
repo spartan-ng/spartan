@@ -126,6 +126,37 @@ html[dir='rtl'],
 		0 0 0 2px rgba(0, 0, 0, 0.2);
 }
 
+/* Covers the toast and inherits its radius so the bar is clipped by the rounded corners. */
+[data-sonner-progress] {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+[data-sonner-progress]::before,
+[data-sonner-progress] > div {
+	content: '';
+	position: absolute;
+	inset-inline: 0;
+	inset-block-end: 0;
+	height: var(--brn-sonner-progress-height, 2px);
+}
+
+[data-sonner-progress]::before {
+	background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+[data-sonner-progress] > div {
+	background: currentColor;
+	transform-origin: left;
+}
+
+[data-sonner-progress]:dir(rtl) > div {
+	transform-origin: right;
+}
+
 [data-sonner-toast][data-y-position='top'] {
 	top: 0;
 	--y: translateY(-100%);

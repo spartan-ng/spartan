@@ -56,6 +56,11 @@ export type ToastT = {
 	 * @default 4000
 	 */
 	duration?: number;
+	/**
+	 * Shows the remaining time before the toast automatically closes.
+	 * Overrides the toaster's default.
+	 */
+	showProgress?: boolean;
 	delete?: boolean;
 	/**
 	 * Control the sensitivity of the toast for screen readers.
@@ -260,6 +265,13 @@ export type ToastOptions = {
 	duration?: number;
 
 	/**
+	 * Shows a countdown bar on timed toasts by default.
+	 *
+	 * @default false
+	 */
+	showProgress?: boolean;
+
+	/**
 	 * Whether the toast should be unstyled or not.
 	 */
 	unstyled?: boolean;
@@ -298,6 +310,7 @@ export type ToastProps = {
 	cancelButtonStyle: string;
 	actionButtonStyle: string;
 	duration: number | null;
+	showProgress?: boolean;
 	descriptionClass: string;
 	classes: ToastClassnames;
 	unstyled: boolean;

@@ -1,4 +1,4 @@
-import { readJson, type Tree, visitNotIgnoredFiles } from '@nx/devkit';
+import { joinPathFragments, readJson, type Tree } from '@nx/devkit';
 import { AngularCliConfigSchema, NXConfigSchema } from '../../../utils/config';
 
 export interface SpartanInfo {
@@ -29,7 +29,7 @@ export interface SpartanInfo {
 	resolvedPaths: {
 		components: string;
 	};
-	/** Spartan components detected in the workspace (by import usage and directory layout). */
+	/** Helm components with a generated entry point under the configured components path. */
 	installedComponents: string[];
 	/** Every component the CLI can generate. */
 	availableComponents: string[];
@@ -46,8 +46,6 @@ const STYLE_FILE_CANDIDATES = [
 	'src/global.css',
 	'styles.css',
 ];
-
-const normalize = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function readConfig(tree: Tree, angularCli: boolean): SpartanInfo['config'] {
 	if (!tree.exists('components.json')) {
@@ -93,40 +91,10 @@ function detectStyleFile(tree: Tree): string | null {
 	return importsTailwind ?? existing[0] ?? null;
 }
 
-function detectInstalledComponents(tree: Tree, importAlias: string, availableComponents: string[]): string[] {
-	// Map a normalized entrypoint name back to its canonical component name (e.g. "alertdialog" -> "alert-dialog").
-	const byNormalized = new Map(availableComponents.map((name) => [normalize(name), name]));
-	// Dedupe in case importAlias is the default `@spartan-ng/helm`.
-	const prefixes = [...new Set(['@spartan-ng/brain/', '@spartan-ng/helm/', `${importAlias}/`])];
-	const found = new Set<string>();
-
-	const importRegex = /from\s*['"]([^'"]+)['"]/g;
-
-	// Only TypeScript files carry import statements; HTML templates never match this regex.
-	visitNotIgnoredFiles(tree, '.', (filePath) => {
-		if (!filePath.endsWith('.ts')) {
-			return;
-		}
-		const contents = tree.read(filePath, 'utf-8');
-		if (!contents) {
-			return;
-		}
-
-		for (const match of contents.matchAll(importRegex)) {
-			const moduleSpecifier = match[1];
-			const prefix = prefixes.find((p) => moduleSpecifier.startsWith(p) && moduleSpecifier.length > p.length);
-			if (!prefix) {
-				continue;
-			}
-			const subpath = moduleSpecifier.slice(prefix.length).split('/')[0];
-			const component = byNormalized.get(normalize(subpath));
-			if (component) {
-				found.add(component);
-			}
-		}
-	});
-
-	return [...found].sort();
+function detectInstalledComponents(tree: Tree, componentsPath: string, availableComponents: string[]): string[] {
+	return availableComponents
+		.filter((name) => tree.exists(joinPathFragments(componentsPath, name, 'src', 'index.ts')))
+		.sort();
 }
 
 export function collectSpartanInfo(
@@ -162,7 +130,7 @@ export function collectSpartanInfo(
 		resolvedPaths: {
 			components: config.componentsPath,
 		},
-		installedComponents: detectInstalledComponents(tree, config.importAlias, availableComponents),
+		installedComponents: detectInstalledComponents(tree, config.componentsPath, availableComponents),
 		availableComponents: [...availableComponents].sort(),
 	};
 }

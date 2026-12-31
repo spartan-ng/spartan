@@ -53,7 +53,10 @@ export class BrnColorHue extends BrnSlider {
 			(event: PointerEvent) => this._onPointerDown(event),
 			{ capture: true },
 		);
-		inject(DestroyRef).onDestroy(stop);
+		inject(DestroyRef).onDestroy(() => {
+			stop();
+			this._picker.endDragOf(this);
+		});
 	}
 
 	private _onPointerDown(event: PointerEvent): void {
@@ -68,7 +71,7 @@ export class BrnColorHue extends BrnSlider {
 		}
 		// First the focus: a code still typed is taken as its input is left, before the handle moves.
 		this.thumbs().at(0)?.elementRef.nativeElement.focus({ preventScroll: true });
-		this._picker.startDrag(event.pointerId);
+		this._picker.startDrag(event.pointerId, this);
 	}
 
 	/** A press beside the track and the handle is captured by neither: nothing would end its drag. */

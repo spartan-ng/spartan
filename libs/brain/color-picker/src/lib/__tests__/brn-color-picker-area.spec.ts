@@ -1,6 +1,8 @@
+import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import userEvent from '@testing-library/user-event';
 import { cdp, userEvent as pointer } from '@vitest/browser/context';
-import { brnColorToChannels } from '../../index';
+import { BrnColorPicker, BrnColorPickerImports, brnColorToChannels, type BrnColorValue } from '../../index';
 import { renderColorPicker } from './brn-color-picker-states';
 
 type Point = [x: number, y: number];
@@ -24,6 +26,25 @@ async function touch(
 	await session.send('Input.dispatchTouchEvent', { type, touchPoints });
 	// The browser hands out the moves with the next frame.
 	await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+@Component({
+	imports: [BrnColorPickerImports],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: `
+		@if (isShown()) {
+			<div brnColorPicker value="#1a7f37" (valueCommit)="commits.push($event)">
+				<div brnColorArea aria-label="Shade" style="width: 200px; height: 100px; touch-action: none">
+					<input brnColorAreaInput="saturation" aria-label="Saturation" />
+				</div>
+			</div>
+		}
+	`,
+})
+class ColorPickerTakenAway {
+	public readonly picker = viewChild(BrnColorPicker);
+	public readonly isShown = signal(true);
+	public readonly commits: BrnColorValue[] = [];
 }
 
 describe('BrnColorArea', () => {
@@ -320,5 +341,60 @@ describe('The pointer of a color picker', () => {
 		expect(host.commits).toEqual(['#0969da']);
 		await pointer.click(area, { position: { x: 20, y: 10 } });
 		expect(host.commits).toEqual(['#0969da', host.value()]);
+	});
+
+	it.each(['area', 'track'] as const)('should end the drag on the %s when it is taken away', async (name) => {
+		const { host, settle, part } = await renderPart(name);
+		await touch('touchStart', { 1: [part, [50, 10]] });
+		await touch('touchMove', { 1: [part, [60, 10]] });
+		expect(host.commits).toEqual([]);
+		host.parts.set(name === 'area' ? ['hue'] : ['area']);
+		await settle();
+		expect(part.isConnected).toBe(false);
+		expect(host.commits).toEqual([host.value()]);
+		await touch('touchEnd');
+
+		// The picker takes the next press, here on the part that is left.
+		const left = document.querySelector<HTMLElement>(
+			name === 'area' ? '[data-testid="hue-track"]' : '[aria-label="Shade"]',
+		);
+		await pointer.click(left as HTMLElement, { position: { x: 150, y: 10 } });
+		expect(host.commits).toHaveLength(2);
+		expect(host.commits[1]).toBe(host.value());
+	});
+
+	it('should leave the drag on the area alone when the hue is taken away', async () => {
+		const { host, settle, area, track } = await renderColorPicker();
+		await pointer.click(track, { position: { x: 100, y: 10 } });
+		expect(host.commits).toHaveLength(1);
+		await touch('touchStart', { 1: [area, [50, 10]] });
+		await touch('touchMove', { 1: [area, [60, 10]] });
+		host.parts.set(['area']);
+		await settle();
+		expect(host.commits).toHaveLength(1);
+		await touch('touchMove', { 1: [area, [90, 10]] });
+		await touch('touchEnd');
+		expect(host.commits).toHaveLength(2);
+		expect(host.commits[1]).toBe(host.value());
+	});
+
+	it('should emit nothing when the picker is taken away in the middle of a drag', async () => {
+		const fixture = TestBed.createComponent(ColorPickerTakenAway);
+		fixture.detectChanges();
+		const host = fixture.componentInstance;
+		const area = fixture.nativeElement.querySelector('[aria-label="Shade"]') as HTMLElement;
+		await touch('touchStart', { 1: [area, [50, 10]] });
+		await touch('touchMove', { 1: [area, [60, 10]] });
+		expect(host.picker()?.isDragging()).toBe(true);
+		// Angular warns of an output that emits after its directive is destroyed (NG0953).
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		host.isShown.set(false);
+		fixture.detectChanges();
+		const warnings = [...warn.mock.calls];
+		warn.mockRestore();
+		expect(area.isConnected).toBe(false);
+		expect(warnings).toEqual([]);
+		expect(host.commits).toEqual([]);
+		await touch('touchEnd');
 	});
 });

@@ -44,21 +44,29 @@ export const SWATCHES: BrnColorSwatchOption[] = [
 					</button>
 				}
 			</div>
-			<div brnColorArea aria-label="Shade" style="position: relative; width: 200px; height: 100px; touch-action: none">
-				<div brnColorAreaThumb style="position: absolute; pointer-events: none">
-					<input brnColorAreaInput="saturation" aria-label="Saturation" />
-					<input brnColorAreaInput="brightness" aria-label="Brightness" />
+			@if (parts().includes('area')) {
+				<div
+					brnColorArea
+					aria-label="Shade"
+					style="position: relative; width: 200px; height: 100px; touch-action: none"
+				>
+					<div brnColorAreaThumb style="position: absolute; pointer-events: none">
+						<input brnColorAreaInput="saturation" aria-label="Saturation" />
+						<input brnColorAreaInput="brightness" aria-label="Brightness" />
+					</div>
 				</div>
-			</div>
-			<div
-				brnColorHue
-				aria-label="Hue"
-				[disabled]="hueDisabled()"
-				style="position: relative; width: 200px; touch-action: none"
-			>
-				<div brnSliderTrack style="height: 20px" data-testid="hue-track"></div>
-				<span brnColorHueThumb style="position: absolute; width: 20px; height: 20px"></span>
-			</div>
+			}
+			@if (parts().includes('hue')) {
+				<div
+					brnColorHue
+					aria-label="Hue"
+					[disabled]="hueDisabled()"
+					style="position: relative; width: 200px; touch-action: none"
+				>
+					<div brnSliderTrack style="height: 20px" data-testid="hue-track"></div>
+					<span brnColorHueThumb style="position: absolute; width: 20px; height: 20px"></span>
+				</div>
+			}
 			<label for="code">Code</label>
 			<input brnColorInput id="code" />
 			<p #contrast="brnColorContrast" [brnColorContrast]="against()" data-testid="contrast">
@@ -75,6 +83,7 @@ export class ColorPickerHost {
 	public readonly mixed = signal(false);
 	public readonly disabled = signal(false);
 	public readonly hueDisabled = signal(false);
+	public readonly parts = signal<('area' | 'hue')[]>(['area', 'hue']);
 	public readonly against = signal<BrnColorValue>(null);
 	public readonly changes: BrnColorValue[] = [];
 	public readonly commits: BrnColorValue[] = [];

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BrnPopoverImports } from '@spartan-ng/brain/popover';
+import { BrnPopover, BrnPopoverImports } from '@spartan-ng/brain/popover';
 import { BrnSliderTrack } from '@spartan-ng/brain/slider';
 import { userEvent } from '@vitest/browser/context';
 import { BrnColorPicker, BrnColorPickerImports, brnColorToChannels, type BrnColorValue } from '../../index';
@@ -13,7 +13,7 @@ import { BrnColorPicker, BrnColorPickerImports, brnColorToChannels, type BrnColo
 			brnColorPicker
 			brnColorPickerPopover
 			[(value)]="value"
-			(valueChange)="changes.push($event)"
+			(valueChange)="onChange($event)"
 			(valueCommit)="commits.push($event)"
 		>
 			<button id="trigger" brnPopoverTrigger>Open</button>
@@ -35,8 +35,15 @@ import { BrnColorPicker, BrnColorPickerImports, brnColorToChannels, type BrnColo
 class ColorPickerPopoverHost {
 	public readonly picker = viewChild.required(BrnColorPicker);
 	public readonly value = signal<BrnColorValue>('#1a7f37');
+	public readonly popover = viewChild.required(BrnPopover);
 	public readonly changes: BrnColorValue[] = [];
 	public readonly commits: BrnColorValue[] = [];
+	public closesOnChange = false;
+
+	public onChange(value: BrnColorValue): void {
+		this.changes.push(value);
+		if (this.closesOnChange) this.popover().close();
+	}
 }
 
 describe('BrnColorPickerPopover', () => {
@@ -108,6 +115,18 @@ describe('BrnColorPickerPopover', () => {
 		await user.keyboard('{End}');
 		await escape();
 		expect(host.changes).toEqual([]);
+	});
+
+	it('should commit once when a listener of the change closes the popover during a drag', async () => {
+		const { host, settle, open } = await setup();
+		await open();
+		host.closesOnChange = true;
+		const area = document.querySelector('[aria-label="Shade"]') as HTMLElement;
+		await user.click(area, { position: { x: 150, y: 20 } });
+		await vi.waitFor(() => expect(content()).toBeNull());
+		await settle();
+		expect(host.changes).toHaveLength(1);
+		expect(host.commits).toEqual(host.changes);
 	});
 
 	it('should take back the color from the opening, also after a write from outside', async () => {

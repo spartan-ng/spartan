@@ -2,6 +2,7 @@ import type { BooleanInput } from '@angular/cdk/coercion';
 import {
 	booleanAttribute,
 	computed,
+	DestroyRef,
 	Directive,
 	forwardRef,
 	inject,
@@ -148,10 +149,15 @@ export class BrnColorPicker implements ControlValueAccessor {
 	/** @internal Changes with every color taken, also the one it is already: a text typed gives way. */
 	public readonly revision = signal(0);
 
-	private _dragStart: { value: BrnColorValue; pointerId: number } | null = null;
+	private _dragStart: { value: BrnColorValue; pointerId: number; part: object } | null = null;
 	private _remembered: { value: BrnColorValue; channels: BrnColorChannels } = { value: null, channels: START };
 	private _onChange?: ChangeFn<BrnColorValue>;
 	private _onTouched?: TouchFn;
+
+	constructor() {
+		// A part destroyed after the picker ends its drag then: there is nobody to tell any more.
+		inject(DestroyRef).onDestroy(() => (this._dragStart = null));
+	}
 
 	/** The name of a color: its swatch's, or its description. */
 	public nameOf(value: BrnColorValue): string {
@@ -182,8 +188,8 @@ export class BrnColorPicker implements ControlValueAccessor {
 	}
 
 	/** @internal The changes until `endDrag` are one. The drag is the pointer's: no other moves or ends it. */
-	public startDrag(pointerId: number): void {
-		if (!this.mutableDisabled()) this._dragStart = { value: this.value(), pointerId };
+	public startDrag(pointerId: number, part: object): void {
+		if (!this.mutableDisabled()) this._dragStart = { value: this.value(), pointerId, part };
 	}
 
 	/** @internal Ends the drag of the pointer, or without one any drag. */
@@ -192,6 +198,11 @@ export class BrnColorPicker implements ControlValueAccessor {
 		const start = this._dragStart;
 		this._dragStart = null;
 		if (start && start.value !== this.value()) this.valueCommit.emit(this.value());
+	}
+
+	/** @internal Ends the drag the part has started: a part taken away never hears of the pointer's end. */
+	public endDragOf(part: object): void {
+		if (this._dragStart?.part === part) this.endDrag();
 	}
 
 	/** @internal Whether a handle is being dragged, by the pointer if one is given. */
@@ -241,11 +252,13 @@ export class BrnColorPicker implements ControlValueAccessor {
 
 	private _setValue(value: BrnColorValue, channels?: BrnColorChannels): void {
 		const isSame = value === this.value();
+		// Read first: a listener below may end the drag, which commits the color then.
+		const isDragged = this.isDragging();
 		this.value.set(value);
 		if (channels) this._channels.set(channels);
 		if (isSame) return;
 		this._onChange?.(value);
 		this.valueChange.emit(value);
-		if (!this._dragStart) this.valueCommit.emit(value);
+		if (!isDragged) this.valueCommit.emit(value);
 	}
 }

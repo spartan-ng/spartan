@@ -1,5 +1,5 @@
 import { Directionality } from '@angular/cdk/bidi';
-import { computed, Directive, ElementRef, inject, input, signal } from '@angular/core';
+import { computed, DestroyRef, Directive, ElementRef, inject, input, signal } from '@angular/core';
 import type { BrnColorAreaInput } from './brn-color-area-input';
 import { provideBrnColorArea } from './brn-color-area.token';
 import { injectBrnColorPicker } from './brn-color-picker.token';
@@ -54,6 +54,10 @@ export class BrnColorArea {
 	/** @internal */
 	public readonly isRtl = computed(() => this._direction() === 'rtl');
 
+	constructor() {
+		inject(DestroyRef).onDestroy(() => this._picker.endDragOf(this));
+	}
+
 	/** @internal */
 	public addInput(input: BrnColorAreaInput): void {
 		this.inputs.update((inputs) => [...inputs, input]);
@@ -73,7 +77,7 @@ export class BrnColorArea {
 		this._focus(this.channel());
 		this.isChangedByKey.set(false);
 		this._element.setPointerCapture(event.pointerId);
-		this._picker.startDrag(event.pointerId);
+		this._picker.startDrag(event.pointerId, this);
 		this._moveTo(event);
 	}
 

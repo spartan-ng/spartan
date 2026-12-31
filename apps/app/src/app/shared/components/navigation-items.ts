@@ -18,6 +18,7 @@ export const pageNavs: Link[] = [
 	{ label: 'Blocks', url: '/blocks' },
 	{ label: 'Typeset', url: '/typeset' },
 	{ label: 'Colors', url: '/colors' },
+	{ label: 'Charts', url: '/charts', new: true },
 	{ label: 'Stack', url: '/stack' },
 ];
 

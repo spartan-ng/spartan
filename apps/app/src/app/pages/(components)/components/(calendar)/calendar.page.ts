@@ -85,8 +85,10 @@ export const routeMeta: RouteMeta = {
 			<p class="${hlmP} mb-6">
 				The calendar supports internationalization (i18n) via the
 				<code class="${hlmCode}">BrnCalendarI18nService</code>
-				. By default, weekday names and month headers are rendered in English. You can provide a custom configuration
-				globally or swap it at runtime to support multiple locales.
+				. By default, the header, weekday names and month names follow the browser's locale, and so does the first day
+				of the week where the browser provides week data (otherwise the week starts on Sunday). When rendering on the
+				server, the server's locale is used. You can provide a custom configuration globally or swap it at runtime to
+				support multiple locales.
 			</p>
 
 			<h3 id="i18n__global_config" spartanH4>Global Configuration</h3>

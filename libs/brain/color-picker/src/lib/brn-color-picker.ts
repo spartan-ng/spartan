@@ -149,7 +149,7 @@ export class BrnColorPicker implements ControlValueAccessor {
 	public readonly revision = signal(0);
 
 	private _dragStart: { value: BrnColorValue; pointerId: number } | null = null;
-	private _remembered: BrnColorValue = null;
+	private _remembered: { value: BrnColorValue; channels: BrnColorChannels } = { value: null, channels: START };
 	private _onChange?: ChangeFn<BrnColorValue>;
 	private _onTouched?: TouchFn;
 
@@ -199,15 +199,15 @@ export class BrnColorPicker implements ControlValueAccessor {
 		return this._dragStart !== null && (pointerId === undefined || this._dragStart.pointerId === pointerId);
 	}
 
-	/** @internal Keeps the color to come back to with `restore`. */
+	/** @internal Keeps the color to come back to with `restore`, and the handles, which it does not tell for a gray. */
 	public remember(): void {
-		this._remembered = this.value();
+		this._remembered = { value: this.value(), channels: this._channels() };
 	}
 
-	/** @internal Takes the color of `remember` back. */
+	/** @internal Takes the color and the handles of `remember` back. */
 	public restore(): void {
 		this._dragStart = null;
-		this._setValue(this._remembered);
+		this._setValue(this._remembered.value, this._remembered.channels);
 	}
 
 	/** @internal */

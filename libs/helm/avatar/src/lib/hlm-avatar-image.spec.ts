@@ -35,7 +35,7 @@ describe('HlmAvatarImageDirective', () => {
 	it('should add the default classes if no inputs are provided', () => {
 		fixture.detectChanges();
 		expect(fixture.nativeElement.querySelector('img').className).toBe(
-			'spartan-avatar-image aspect-square size-full object-cover',
+			'spartan-avatar-image absolute inset-0 aspect-square size-full object-cover',
 		);
 	});
 
@@ -52,6 +52,7 @@ describe('HlmAvatarImageDirective', () => {
 
 @Component({
 	selector: 'hlm-optimized-avatar',
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmAvatar, HlmAvatarImage, HlmAvatarFallback, NgOptimizedImage],
 	providers: [
 		{

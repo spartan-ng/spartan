@@ -217,8 +217,8 @@ export class BrnCalendar<T> implements BrnCalendarBase<T> {
 	}
 
 	selectDate(date: T): void {
-		if (this.isSelected(date)) {
-			if (this.allowDeselect()) this.date.set(undefined);
+		if (this.allowDeselect() && this.isSelected(date)) {
+			this.date.set(undefined);
 		} else {
 			this.date.set(date);
 		}

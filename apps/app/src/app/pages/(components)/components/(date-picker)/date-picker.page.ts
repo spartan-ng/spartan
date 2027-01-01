@@ -233,7 +233,9 @@ export const routeMeta: RouteMeta = {
 				<code class="${hlmCode}">formControlName</code>
 				to
 				<code class="${hlmCode}">hlm-date-picker</code>
-				.
+				. Set
+				<code class="${hlmCode}">[allowDeselect]="false"</code>
+				so that picking the selected date again keeps that day selected instead of clearing a required field.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

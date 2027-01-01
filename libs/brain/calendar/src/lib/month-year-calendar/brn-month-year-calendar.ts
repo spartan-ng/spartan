@@ -138,8 +138,8 @@ export class BrnMonthYearCalendar<T> implements BrnMonthYearCalendarBase<T> {
 
 		const month = this._dateAdapter.startOfDay(this._dateAdapter.startOfMonth(date));
 
-		if (this.isMonthSelected(date)) {
-			if (this.allowDeselect()) this.date.set(undefined);
+		if (this.allowDeselect() && this.isMonthSelected(date)) {
+			this.date.set(undefined);
 		} else {
 			this.date.set(month);
 		}

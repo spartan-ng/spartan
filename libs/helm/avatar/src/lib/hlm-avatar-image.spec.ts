@@ -52,7 +52,6 @@ describe('HlmAvatarImageDirective', () => {
 
 @Component({
 	selector: 'hlm-optimized-avatar',
-	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [HlmAvatar, HlmAvatarImage, HlmAvatarFallback, NgOptimizedImage],
 	providers: [
 		{
@@ -61,6 +60,7 @@ describe('HlmAvatarImageDirective', () => {
 				'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32"/></svg>',
 		},
 	],
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<hlm-avatar>
 			<img hlmAvatarImage ngSrc="avatar.svg" width="32" height="32" alt="Avatar" loading="eager" />

@@ -110,7 +110,11 @@ export const routeMeta: RouteMeta = {
 				. The image is only visually hidden, not removed from the layout, so native lazy loading still loads it when it
 				enters the viewport. Use
 				<code class="${hlmCode}">fill</code>
-				to let the image fill the avatar.
+				to let the image fill the avatar, or set both
+				<code class="${hlmCode}">width</code>
+				and
+				<code class="${hlmCode}">height</code>
+				when you know the image dimensions.
 			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>

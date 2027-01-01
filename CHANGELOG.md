@@ -1,3 +1,10 @@
+## <small>1.11.6 (2027-01-01)</small>
+
+- Merge pull request #2014 from Dafnik/fix/avatar-ngsrc-position ([7939dc1](https://github.com/spartan-ng/spartan/commit/7939dc1)), closes [#2014](https://github.com/spartan-ng/spartan/issues/2014)
+- test(avatar): follow component metadata ordering ([dcecace](https://github.com/spartan-ng/spartan/commit/dcecace))
+- test(avatar): reproduce collapsed images with explicit ngSrc dimensions ([915187a](https://github.com/spartan-ng/spartan/commit/915187a))
+- fix(avatar): keep optimized images out of the fallback flex layout ([f451175](https://github.com/spartan-ng/spartan/commit/f451175)), closes [#2013](https://github.com/spartan-ng/spartan/issues/2013)
+
 ## <small>1.11.5 (2026-12-30)</small>
 
 - Merge pull request #1743 from mnkprs/fix/dialog-disable-close-1682 ([ae0c10b](https://github.com/spartan-ng/spartan/commit/ae0c10b)), closes [#1743](https://github.com/spartan-ng/spartan/issues/1743)

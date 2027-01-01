@@ -11,6 +11,7 @@ import {
 	ErrorHandler,
 	Injector,
 	input,
+	PLATFORM_ID,
 	provideZoneChangeDetection,
 	runInInjectionContext,
 	signal,
@@ -1048,5 +1049,378 @@ describe('brnClasses', () => {
 		await fixture.whenStable();
 
 		expect(fixture.nativeElement.querySelector('span').className).toBe('inline-flex');
+	});
+
+	// https://github.com/spartan-ng/spartan/issues/1880 (first case): a class a source rendered
+	// on the server but never returns on the client must not be adopted as an external class.
+	// The server records the classes its sources own in `data-brn-owned-classes`; the client
+	// drops the ones no source claims, and keeps everything else that was already there.
+	describe('SSR-owned classes', () => {
+		const settle = async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			TestBed.tick();
+		};
+
+		function serverRendered(className: string, owned: string) {
+			const element = document.createElement('div');
+			element.className = className;
+			element.setAttribute('data-brn-owned-classes', owned);
+			document.body.appendChild(element);
+			return element;
+		}
+
+		it('drops an SSR class no source returns on the client', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				// on the client this source no longer wants `hidden`, and never returns it
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid');
+			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
+			element.remove();
+		});
+
+		it('keeps a pre-existing class the server sources did not own', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden external-class', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid external-class');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a class binding re-applies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			// what Angular does for `[class.hidden]="true"` during hydration
+			element.classList.add('hidden');
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a className write supplies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			// explicitly requested again, even though no client source returns `hidden`
+			element.className = 'border-solid hidden user-added';
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden user-added');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a class attribute write supplies before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			element.setAttribute('class', 'border-solid hidden user-added');
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden user-added');
+			element.remove();
+		});
+
+		it('still drops an SSR-owned class when only a classList write happens before the first source runs', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			element.classList.add('external-class');
+			await settle();
+
+			expect(element.className).toBe('border-solid external-class');
+			element.remove();
+		});
+
+		it('keeps an SSR-owned class a later source still returns', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid hidden');
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => 'hidden', { elementRef });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('still adopts pre-existing classes when the server recorded no ownership', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = document.createElement('div');
+			element.className = 'border-solid hidden';
+			document.body.appendChild(element);
+			const elementRef = { nativeElement: element };
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => '', { elementRef });
+			});
+			await settle();
+
+			// without the record, `hidden` is indistinguishable from an external class
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('keeps classes already owned by both the target and server source', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			element.classList.add('hidden');
+			const elementRef = new ElementRef(element);
+			const state = signal('border-solid hidden');
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef });
+			});
+			TestBed.tick();
+
+			// The target already wanted hidden, so only border-solid is exclusively source-owned.
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+
+			state.set('border-solid');
+			TestBed.tick();
+			expect(element.className).toBe('border-solid hidden');
+		});
+
+		it('keeps a shared server class even if a client source initially returns it too', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('border-solid hidden', 'border-solid');
+			const elementRef = new ElementRef(element);
+			const state = signal('border-solid hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef });
+			});
+			await settle();
+
+			state.set('border-solid');
+			await settle();
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		// Ownership established before registration must survive hydration: the server captures
+		// it in the base classes and leaves it out of the record, so the client adopts it even
+		// when no source returns it again.
+		it('preserves a class added with classList before registration across hydration', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const serverElement = document.createElement('div');
+			// the user wants `hidden` before `classes()` ever registers on the element
+			serverElement.classList.add('hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(serverElement) });
+			});
+			TestBed.tick();
+
+			expect(serverElement.className).toBe('border-solid hidden');
+			expect(serverElement.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+			const rendered = serverElement.className;
+			const owned = serverElement.getAttribute('data-brn-owned-classes') ?? '';
+
+			TestBed.resetTestingModule();
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered(rendered, owned);
+			// the same pre-registration ownership on the client
+			element.classList.add('hidden');
+			TestBed.runInInjectionContext(() => {
+				// no client source returns `hidden` anymore
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('preserves a static class on an elementRef target across hydration', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const serverElement = document.createElement('div');
+			// the target's static `class="hidden"`; registering from another host through
+			// `elementRef` cannot read it through HostAttributeToken
+			serverElement.className = 'hidden';
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(serverElement) });
+			});
+			TestBed.tick();
+
+			expect(serverElement.className).toBe('border-solid hidden');
+			expect(serverElement.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+			const rendered = serverElement.className;
+			const owned = serverElement.getAttribute('data-brn-owned-classes') ?? '';
+
+			TestBed.resetTestingModule();
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered(rendered, owned);
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			await settle();
+
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('keeps a merge-dropped server class the user adds before client registration', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const serverElement = document.createElement('div');
+			serverElement.className = 'block';
+			TestBed.runInInjectionContext(() => {
+				// `hidden` loses the display conflict to the wanted `block`, so it never
+				// reaches the server DOM and must not be recorded as server-owned
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(serverElement) });
+			});
+			TestBed.tick();
+
+			expect(serverElement.className).toBe('border-solid block');
+			expect(serverElement.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+			const rendered = serverElement.className;
+			const owned = serverElement.getAttribute('data-brn-owned-classes') ?? '';
+
+			TestBed.resetTestingModule();
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered(rendered, owned);
+			element.classList.add('hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			await settle();
+
+			// the user's later `hidden` wins the display conflict over the adopted `block`
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('records the classes its sources own when rendering on the server', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			const elementRef = { nativeElement: element };
+			const hidden = signal(true);
+
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef });
+				classes(() => (hidden() ? 'hidden' : ''), { elementRef });
+			});
+			TestBed.tick();
+
+			expect(element.className).toBe('border-solid hidden');
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid hidden');
+
+			hidden.set(false);
+			TestBed.tick();
+
+			expect(element.className).toBe('border-solid');
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('border-solid');
+		});
+		it('retains a class explicitly replaced by the whole list before the first source run', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			const state = signal('border-solid');
+			TestBed.runInInjectionContext(() => {
+				classes(() => state(), { elementRef: new ElementRef(element) });
+			});
+			element.className = 'border-solid';
+			await settle();
+			expect(element.className).toBe('border-solid');
+			state.set('');
+			await settle();
+			expect(element.className).toBe('border-solid');
+			element.remove();
+		});
+
+		it('retains the same class list explicitly written before the first source run', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			element.className = 'hidden';
+			await settle();
+			expect(element.className).toBe('border-solid hidden');
+			element.remove();
+		});
+
+		it('retains a same-value class attribute write followed by a tracked classList write', async () => {
+			await TestBed.configureTestingModule({}).compileComponents();
+			const element = serverRendered('hidden', 'hidden');
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'border-solid', { elementRef: new ElementRef(element) });
+			});
+			element.setAttribute('class', 'hidden');
+			element.classList.add('external-class');
+			await settle();
+			expect(element.className).toBe('border-solid hidden external-class');
+			element.remove();
+		});
+
+		it('flushes pending user ownership when the final server source is destroyed', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(element), injector });
+			});
+			TestBed.tick();
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('hidden border-solid');
+			element.classList.add('hidden');
+			injector.destroy();
+			await Promise.resolve();
+			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
+			expect(element.className).toBe('hidden');
+		});
+
+		it('adopts a pending whole-list replacement when the final server source is destroyed', async () => {
+			TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+			const element = document.createElement('div');
+			const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+			TestBed.runInInjectionContext(() => {
+				classes(() => 'hidden border-solid', { elementRef: new ElementRef(element), injector });
+			});
+			TestBed.tick();
+			expect(element.getAttribute('data-brn-owned-classes')).toBe('hidden border-solid');
+			// queues a batched update, then the whole list is replaced before it runs
+			element.classList.add('hidden');
+			element.className = 'external-class';
+			injector.destroy();
+			await Promise.resolve();
+			expect(element.getAttribute('data-brn-owned-classes')).toBeNull();
+			expect(element.className).toBe('external-class');
+		});
 	});
 });

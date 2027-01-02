@@ -48,6 +48,13 @@ interface ElementClassManager {
 	sortedSources: ClassSource[] | null;
 	/** Classes wanted by everything except the sources, in write order; the latest write wins conflicts */
 	baseClasses: Set<string>;
+	/**
+	 * Base classes only known from the live element when the first source ran. They may be the SSR output of
+	 * a source that hadn't run yet, so such a source takes over the ones it produces on its first run.
+	 */
+	unclaimedClasses: Set<string>;
+	/** Sources registered before this order were still to run when the live classes were adopted */
+	claimBefore: number;
 	/** A classList write is waiting for the batched merge */
 	updateQueued: boolean;
 	errorHandler: ErrorHandler | null;
@@ -107,6 +114,8 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 				sources: new Map(),
 				sortedSources: null,
 				baseClasses: initialBaseClasses,
+				unclaimedClasses: new Set(),
+				claimBefore: 0,
 				updateQueued: false,
 				errorHandler: inject(ErrorHandler, { optional: true }),
 				zone: inject(NgZone),
@@ -150,6 +159,7 @@ export function brnClasses(computed: () => BrnClassValue[] | string, options: Br
 			} else {
 				manager!.sources.set(sourceId, { text, order: sourceOrder });
 				manager!.sortedSources = null;
+				if (sourceOrder < manager!.claimBefore) claimClasses(manager!, text);
 			}
 
 			// Update the element
@@ -294,14 +304,27 @@ function adoptOutsideWrite(manager: ElementClassManager): void {
 			? [...manager.sources.values()].flatMap((source) => toClassList(source.text))
 			: toClassList(manager.writtenClassName);
 	const fromSources = new Set(sourceOutput.filter((className) => !manager.baseClasses.has(className)));
+	const wantedBefore = manager.writtenClassName === null ? new Set(manager.baseClasses) : null;
 
 	manager.baseClasses.clear();
 	for (const className of toClassList(current)) {
-		if (!fromSources.has(className)) manager.baseClasses.add(className);
+		if (fromSources.has(className)) continue;
+		manager.baseClasses.add(className);
+		// Neither static nor tracked: only the live element has it
+		if (wantedBefore && !wantedBefore.has(className)) manager.unclaimedClasses.add(className);
 	}
+	if (wantedBefore) manager.claimBefore = manager.nextOrder;
 	manager.writtenClassName = current;
 	// The observer now sees nothing new, so merge from here even if the write that got us here throws
 	scheduleUpdate(manager);
+}
+
+/** On its first run a source takes over the adopted live classes it produces, so they go once it drops them */
+function claimClasses(manager: ElementClassManager, text: string): void {
+	if (manager.unclaimedClasses.size === 0) return;
+	for (const className of toClassList(text)) {
+		if (manager.unclaimedClasses.delete(className)) manager.baseClasses.delete(className);
+	}
 }
 
 const trackedMethods = ['add', 'remove', 'toggle', 'replace'] as const;
@@ -316,6 +339,8 @@ function trackClassList(manager: ElementClassManager): void {
 	if (!list) return;
 	const native = { add: list.add, remove: list.remove, replace: list.replace };
 	const wanted = manager.baseClasses;
+	// A class written through classList is wanted for sure, no source can claim it anymore
+	const unclaimed = manager.unclaimedClasses;
 
 	// Write to the DOM right away so the classList answers like the native one; only the merge is batched
 	const write = (apply: () => void, nativeWrite: () => void) => {
@@ -331,7 +356,7 @@ function trackClassList(manager: ElementClassManager): void {
 
 	const add = (...tokens: string[]) =>
 		write(
-			() => tokens.forEach((token) => (wanted.delete(token), wanted.add(token))),
+			() => tokens.forEach((token) => (wanted.delete(token), wanted.add(token), unclaimed.delete(token))),
 			() => native.add.apply(list, tokens),
 		);
 	const remove = (...tokens: string[]) =>
@@ -354,6 +379,7 @@ function trackClassList(manager: ElementClassManager): void {
 				wanted.delete(oldToken);
 				wanted.delete(newToken);
 				wanted.add(newToken);
+				unclaimed.delete(newToken);
 			},
 			() => (replaced = native.replace.call(list, oldToken, newToken)),
 		);

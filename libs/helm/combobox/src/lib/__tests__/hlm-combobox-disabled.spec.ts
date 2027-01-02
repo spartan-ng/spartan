@@ -15,7 +15,7 @@ const flush = async () => {
 	imports: [HlmComboboxImports],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
-		<hlm-combobox [(value)]="value">
+		<hlm-combobox [disabled]="disabled()" [(value)]="value">
 			<hlm-combobox-input />
 			<hlm-combobox-content *hlmComboboxPortal>
 				<div hlmComboboxList>
@@ -27,6 +27,7 @@ const flush = async () => {
 	`,
 })
 class HlmComboboxDisabledHost {
+	public readonly disabled = signal(false);
 	public readonly value = signal<string | null>(null);
 }
 
@@ -55,6 +56,55 @@ class HlmComboboxMultipleDisabledHost {
 describe('HlmCombobox disabled active item', () => {
 	afterEach(() => {
 		document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+	});
+
+	it('ignores pointer interaction when the combobox is disabled while open', async () => {
+		const fixture = TestBed.createComponent(HlmComboboxDisabledHost);
+		fixture.detectChanges();
+
+		const combobox = fixture.debugElement.query(By.directive(BrnCombobox)).injector.get(BrnCombobox);
+		combobox.open();
+		fixture.detectChanges();
+		await flush();
+
+		const [locked, option] = document.querySelectorAll<HTMLElement>('[role="option"]');
+		fixture.componentInstance.disabled.set(true);
+		fixture.detectChanges();
+
+		const active = combobox.keyManager.activeItem;
+		option.dispatchEvent(new MouseEvent('mouseenter'));
+		option.click();
+		expect(combobox.value()).toBeNull();
+		expect(combobox.keyManager.activeItem).toBe(active);
+		expect(option.getAttribute('aria-disabled')).toBe('true');
+		expect(option.hasAttribute('data-disabled')).toBe(true);
+
+		fixture.componentInstance.disabled.set(false);
+		fixture.detectChanges();
+		expect(locked.getAttribute('aria-disabled')).toBe('true');
+		expect(option.hasAttribute('data-disabled')).toBe(false);
+		option.click();
+		expect(combobox.value()).toBe('open');
+		fixture.destroy();
+	});
+
+	it('does not toggle the active item after a form disables an open multiple combobox', async () => {
+		const fixture = TestBed.createComponent(HlmComboboxMultipleDisabledHost);
+		fixture.detectChanges();
+
+		const combobox = fixture.debugElement.query(By.directive(BrnComboboxMultiple)).injector.get(BrnComboboxMultiple);
+		combobox.open();
+		fixture.detectChanges();
+		await flush();
+
+		combobox.keyManager.setActiveItem(1);
+		expect(combobox.keyManager.activeItem?.value()).toBe('ben');
+		combobox.setDisabledState(true);
+		fixture.detectChanges();
+		combobox.selectActiveItem();
+
+		expect(combobox.value()).toEqual(['anna']);
+		fixture.destroy();
 	});
 
 	// Regression (#1747): setActiveItem() ignores skipPredicate, so a disabled option can be the

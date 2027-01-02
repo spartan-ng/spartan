@@ -213,6 +213,10 @@ export const routeMeta: RouteMeta = {
 			</spartan-tabs>
 
 			<h3 id="disabled" spartanH4>Disabled (single)</h3>
+			<p class="${hlmP}">
+				Disabling a single or multiple combobox also disables its options, even when the list is already open. Options
+				disabled individually stay disabled when you re-enable the combobox.
+			</p>
 			<spartan-tabs firstTab="Preview" secondTab="Code">
 				<div spartanCodePreview firstTab>
 					<spartan-combobox-disabled-preview />

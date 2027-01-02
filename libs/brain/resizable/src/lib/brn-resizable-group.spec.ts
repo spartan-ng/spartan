@@ -119,6 +119,42 @@ describe('BrnResizableGroup', () => {
 		expect(firstPanelSize()).toBeLessThan(50);
 	});
 
+	const pressKey = (handle: HTMLElement, key: string) =>
+		handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+	it('moves the handle with the arrow keys in LTR', async () => {
+		const { handle, fixture } = await setup();
+		TestBed.inject(Directionality).valueSignal.set('ltr');
+
+		pressKey(handle, 'ArrowRight');
+		expectLayout(fixture.componentInstance.layout(), [51, 49]);
+
+		pressKey(handle, 'ArrowLeft');
+		expectLayout(fixture.componentInstance.layout(), [50, 50]);
+	});
+
+	it('mirrors the horizontal arrow keys in RTL', async () => {
+		const { handle, fixture } = await setup();
+		TestBed.inject(Directionality).valueSignal.set('rtl');
+
+		pressKey(handle, 'ArrowRight');
+		expectLayout(fixture.componentInstance.layout(), [49, 51]);
+
+		pressKey(handle, 'ArrowLeft');
+		expectLayout(fixture.componentInstance.layout(), [50, 50]);
+	});
+
+	it('does not mirror the vertical arrow keys in RTL', async () => {
+		const { fixture, detectChanges } = await render(DynamicResizableHost);
+		detectChanges();
+		TestBed.inject(Directionality).valueSignal.set('rtl');
+		const [before] = fixture.componentInstance.layout();
+
+		pressKey(document.querySelector('brn-resizable-handle') as HTMLElement, 'ArrowDown');
+
+		expect(fixture.componentInstance.layout()[0]).toBeCloseTo(before + 1);
+	});
+
 	it('detaches document listeners and restores the cursor when destroyed mid-drag', async () => {
 		const { handle, fixture } = await setup();
 		TestBed.inject(Directionality).valueSignal.set('ltr');

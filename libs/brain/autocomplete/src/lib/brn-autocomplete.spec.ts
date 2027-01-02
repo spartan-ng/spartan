@@ -7,6 +7,7 @@ import { BrnAutocompleteContent } from './brn-autocomplete-content';
 import { BrnAutocompleteInput } from './brn-autocomplete-input';
 import { BrnAutocompleteItem } from './brn-autocomplete-item';
 import { BrnAutocompleteList } from './brn-autocomplete-list';
+import { BrnAutocompleteSearch } from './brn-autocomplete-search';
 
 @Component({
 	imports: [
@@ -65,5 +66,31 @@ describe('BrnAutocomplete disabled while open', () => {
 		expect(host.value()).toBe('apple');
 		expect(host.onChange).not.toHaveBeenCalled();
 		expect(orange).toHaveAttribute('aria-disabled', 'true');
+	});
+});
+
+@Component({
+	imports: [BrnAutocomplete, BrnAutocompleteInput],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: '<div brnAutocomplete value="apple"><input brnAutocompleteInput aria-label="Fruit" /></div>',
+})
+class InitialValueHost {}
+
+// BrnAutocompleteSearch shares the [brnAutocomplete] selector, so it needs a host of its own.
+@Component({
+	imports: [BrnAutocompleteSearch, BrnAutocompleteInput],
+	changeDetection: ChangeDetectionStrategy.OnPush,
+	template: '<div brnAutocomplete value="apple"><input brnAutocompleteInput aria-label="Fruit" /></div>',
+})
+class InitialSearchValueHost {}
+
+describe('BrnAutocompleteInput initial value', () => {
+	it.each([
+		['BrnAutocomplete', InitialValueHost],
+		['BrnAutocompleteSearch', InitialSearchValueHost],
+	])('shows a value set before the first render (%s)', async (_, host) => {
+		await render(host);
+
+		expect(screen.getByRole('combobox', { name: 'Fruit' })).toHaveValue('apple');
 	});
 });

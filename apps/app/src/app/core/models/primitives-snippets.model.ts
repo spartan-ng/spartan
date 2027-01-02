@@ -1,5 +1,6 @@
 export type PrimitiveSnippet =
 	| 'accordion'
+	| 'ai-elements-reasoning'
 	| 'alert'
 	| 'alert-dialog'
 	| 'aspect-ratio'

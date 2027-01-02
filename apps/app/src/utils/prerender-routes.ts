@@ -11,7 +11,12 @@ const REMOVE_PARENTHESES_PATH_PATTERN = /\([^()]*\)\//g;
 const PAGE_EXTENSION = '.page.ts';
 
 async function getComponentRoutes(): Promise<PrerenderRoute[]> {
-	const componentRoutes = await glob('apps/app/src/app/pages/[(]components[)]/**/*.page.ts');
+	const pageFiles = await glob([
+		'apps/app/src/app/pages/[(]components[)]/**/*.page.ts',
+		'apps/app/src/app/pages/[(]ai-elements[)]/**/*.page.ts',
+	]);
+	// A catch-all page such as `[...not-found]` matches unknown URLs, so it has no URL of its own.
+	const componentRoutes = pageFiles.filter((file) => !file.includes('[...'));
 
 	const routes = componentRoutes.map((route) => ({
 		route: stripTrailingIndex(removePatterns(route, [PAGES_ROOT, PAGE_EXTENSION, REMOVE_PARENTHESES_PATH_PATTERN])),

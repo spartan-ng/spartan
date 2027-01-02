@@ -190,34 +190,41 @@ function processPrimitive(
 	return snippetsMap;
 }
 
+// AI Elements patterns share names with components (e.g. message), so their snippets are prefixed.
+const EXAMPLE_SOURCES = [
+	{ directory: 'apps/app/src/app/pages/(components)/components', keyPrefix: '' },
+	{ directory: 'apps/app/src/app/pages/(ai-elements)/ai-elements', keyPrefix: 'ai-elements-' },
+];
+
 export async function extractPrimitiveCodeGenerator(tree: Tree): Promise<void> {
 	logger.info('Extract Primitive Code generator running...');
-
-	const componentsDir = 'apps/app/src/app/pages/(components)/components';
-	const componentDirs = getComponentDirectories(tree, componentsDir);
-
-	if (componentDirs.length === 0) {
-		logger.info('No component directories found. Writing empty snippets file.');
-	} else {
-		logger.info(`Found ${componentDirs.length} component directories.`);
-	}
 
 	const allPrimitivesSnippets: Record<string, Record<string, string>> = {};
 	// Sibling files imported by multi-file examples, keyed by basename. The StackBlitz builder
 	// writes each to src/app/<basename>.ts when an example imports it.
 	const siblingFiles: Record<string, string> = {};
 
-	// Process each primitive directory
-	for (const primitiveName of componentDirs) {
-		try {
-			const snippets = processPrimitive(tree, componentsDir, primitiveName, siblingFiles);
-			if (snippets) {
-				const primitiveNameClean = primitiveName.replaceAll('(', '').replaceAll(')', '');
-				allPrimitivesSnippets[primitiveNameClean] = snippets;
+	for (const { directory, keyPrefix } of EXAMPLE_SOURCES) {
+		const componentDirs = getComponentDirectories(tree, directory);
+
+		if (componentDirs.length === 0) {
+			logger.info(`No component directories found in ${directory}.`);
+		} else {
+			logger.info(`Found ${componentDirs.length} component directories in ${directory}.`);
+		}
+
+		// Process each primitive directory
+		for (const primitiveName of componentDirs) {
+			try {
+				const snippets = processPrimitive(tree, directory, primitiveName, siblingFiles);
+				if (snippets) {
+					const primitiveNameClean = primitiveName.replaceAll('(', '').replaceAll(')', '');
+					allPrimitivesSnippets[`${keyPrefix}${primitiveNameClean}`] = snippets;
+				}
+			} catch (error) {
+				logger.error(`Failed to process ${primitiveName}: ${error}`);
+				// Continue with other primitives even if one fails
 			}
-		} catch (error) {
-			logger.error(`Failed to process ${primitiveName}: ${error}`);
-			// Continue with other primitives even if one fails
 		}
 	}
 

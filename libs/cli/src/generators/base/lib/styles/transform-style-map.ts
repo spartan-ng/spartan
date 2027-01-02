@@ -33,44 +33,42 @@ export const transformStyleMap: TransformerStyle<SourceFile> = async ({ sourceFi
 	const matchedClasses = new Set<string>();
 	applyToHlmCalls(sourceFile, styleMap);
 	applyToClassesCalls(sourceFile, styleMap);
-	applyToHtmlInStrings(sourceFile, styleMap, matchedClasses);
-	applyToRawHtml(sourceFile, styleMap, matchedClasses);
+	applyToHtmlInStrings(sourceFile, styleMap);
+	applyToRawHtml(sourceFile, styleMap);
 	applyToCvaCalls(sourceFile, styleMap, matchedClasses);
 
 	return sourceFile;
 };
 
-function applyToRawHtml(sourceFile: SourceFile, styleMap: StyleMap, matchedClasses: Set<string>) {
+// Each `class="..."` attribute belongs to its own element, so it is rewritten independently: a
+// spartan class that already appeared on another element in the same template still needs its
+// utilities here.
+function applyToClassAttribute(classValue: string, styleMap: StyleMap): string {
+	const classes = extractSpartanClasses(classValue);
+	if (classes.length === 0) return classValue;
+
+	const tailwindClasses = classes.map((c) => styleMap[c]).filter((v): v is string => Boolean(v));
+	const merged = tailwindClasses.length ? mergeClasses(tailwindClasses.join(' '), classValue) : classValue;
+
+	return removeSpartanClasses(merged);
+}
+
+function applyToRawHtml(sourceFile: SourceFile, styleMap: StyleMap) {
 	const text = sourceFile.getFullText();
 
 	if (!text.includes('class="')) return;
 
-	const updated = text.replace(/class="([^"]+)"/g, (_, classValue: string) => {
-		const classes = extractSpartanClasses(classValue);
-		if (classes.length === 0) return `class="${classValue}"`;
-
-		const unmatched = classes.filter((c) => !matchedClasses.has(c));
-
-		const tailwindClasses = unmatched.map((c) => styleMap[c]).filter((v): v is string => Boolean(v));
-
-		let updatedClass = classValue;
-
-		if (tailwindClasses.length) {
-			updatedClass = mergeClasses(tailwindClasses.join(' '), classValue);
-			unmatched.forEach((c) => matchedClasses.add(c));
-		}
-
-		updatedClass = removeSpartanClasses(updatedClass);
-
-		return `class="${updatedClass}"`;
-	});
+	const updated = text.replace(
+		/class="([^"]+)"/g,
+		(_, classValue: string) => `class="${applyToClassAttribute(classValue, styleMap)}"`,
+	);
 
 	if (updated !== text) {
 		sourceFile.replaceWithText(updated);
 	}
 }
 
-function applyToHtmlInStrings(sourceFile: SourceFile, styleMap: StyleMap, matchedClasses: Set<string>) {
+function applyToHtmlInStrings(sourceFile: SourceFile, styleMap: StyleMap) {
 	sourceFile.forEachDescendant((node) => {
 		if (!isStringLiteralLike(node)) return;
 
@@ -78,25 +76,10 @@ function applyToHtmlInStrings(sourceFile: SourceFile, styleMap: StyleMap, matche
 
 		if (!text.includes('class="')) return;
 
-		const updated = text.replace(/class="([^"]+)"/g, (_, classValue: string) => {
-			const classes = extractSpartanClasses(classValue);
-			if (classes.length === 0) return `class="${classValue}"`;
-
-			const unmatched = classes.filter((c) => !matchedClasses.has(c));
-
-			const tailwindClasses = unmatched.map((c) => styleMap[c]).filter((v): v is string => Boolean(v));
-
-			let updatedClass = classValue;
-
-			if (tailwindClasses.length) {
-				updatedClass = mergeClasses(tailwindClasses.join(' '), classValue);
-				unmatched.forEach((c) => matchedClasses.add(c));
-			}
-
-			updatedClass = removeSpartanClasses(updatedClass);
-
-			return `class="${updatedClass}"`;
-		});
+		const updated = text.replace(
+			/class="([^"]+)"/g,
+			(_, classValue: string) => `class="${applyToClassAttribute(classValue, styleMap)}"`,
+		);
 
 		if (updated !== text) {
 			setClassLiteral(node, updated);

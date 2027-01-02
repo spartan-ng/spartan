@@ -70,7 +70,20 @@ export class BrnSelectItem<T> implements Highlightable {
 	}
 
 	public getLabel(): string {
-		return stringifyAsLabel(this.value(), this._select.itemToString());
+		const value = this.value();
+		const itemToString = this._select.itemToString();
+
+		// Without itemToString, an object value with no usable label or value would be matched as JSON,
+		// so no typed letter could ever match. Use the rendered option text for the type-ahead instead.
+		// null and undefined count as missing, the same as in stringifyAsLabel.
+		if (!itemToString && value && typeof value === 'object') {
+			const { label, value: innerValue } = value as { label?: unknown; value?: unknown };
+			if (label == null && innerValue == null) {
+				return this._elementRef.nativeElement.textContent?.trim() ?? '';
+			}
+		}
+
+		return stringifyAsLabel(value, itemToString);
 	}
 
 	protected select(): void {

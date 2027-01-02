@@ -99,6 +99,27 @@ describe('date picker', () => {
 		});
 	});
 
+	describe('single - trigger - picking the selected day with allowDeselect false', () => {
+		beforeEach(() => {
+			cy.visit('/iframe.html?id=date-picker--keep-selected-day');
+		});
+
+		it('keeps the day selected and closes the picker', () => {
+			// The picker is preseeded with the 18th of September.
+			cy.get('#date').should('contain.text', 'Sep 18 2024');
+			cy.get('#date').click();
+			cy.get('hlm-calendar').should('exist');
+
+			const selectedDay = () => cy.get('hlm-calendar [brnCalendarCellButton][aria-selected="true"]');
+			selectedDay().invoke('text').invoke('trim').should('equal', '18');
+			selectedDay().click();
+
+			cy.get('hlm-calendar').should('not.exist');
+			cy.get('#date').should('not.have.attr', 'data-placeholder');
+			cy.get('#date').should('contain.text', 'Sep 18 2024');
+		});
+	});
+
 	describe('single - input', () => {
 		beforeEach(() => {
 			cy.visit('/iframe.html?id=date-picker--input');

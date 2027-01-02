@@ -121,6 +121,24 @@ export const PreselectedWithMinDate: Story = {
 	}),
 };
 
+/**
+ * Preseeds the picker with the 18th of September and sets allowDeselect to false: picking the
+ * selected day keeps it selected and closes the picker instead of clearing the value.
+ * See https://github.com/spartan-ng/spartan/issues/1808
+ */
+export const KeepSelectedDay: Story = {
+	render: (args) => ({
+		props: { ...args, date: new Date(2024, 8, 18) },
+		template: `
+		<div class="preview flex min-h-[350px] w-full justify-center p-10 items-center">
+			<hlm-date-picker [minDate]="minDate" [maxDate]="maxDate" [date]="date" [allowDeselect]="false" autoCloseOnSelect>
+                <hlm-date-picker-trigger buttonId="date">Pick a date</hlm-date-picker-trigger>
+            </hlm-date-picker>
+		</div>
+		`,
+	}),
+};
+
 export const WithHintAndError: Story = {
 	render: (args) => ({
 		props: {

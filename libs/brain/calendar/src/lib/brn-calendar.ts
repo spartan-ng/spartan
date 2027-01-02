@@ -56,6 +56,11 @@ export class BrnCalendar<T> implements BrnCalendarBase<T> {
 	/** The selected value. */
 	public readonly date = model<T>();
 
+	/** Whether picking the selected day again clears the selection. */
+	public readonly allowDeselect = input<boolean, BooleanInput>(true, {
+		transform: booleanAttribute,
+	});
+
 	/** Whether a specific date is disabled. */
 	public readonly dateDisabled = input<(date: T) => boolean>(() => false);
 
@@ -212,7 +217,7 @@ export class BrnCalendar<T> implements BrnCalendarBase<T> {
 	}
 
 	selectDate(date: T): void {
-		if (this.isSelected(date)) {
+		if (this.allowDeselect() && this.isSelected(date)) {
 			this.date.set(undefined);
 		} else {
 			this.date.set(date);

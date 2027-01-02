@@ -59,6 +59,11 @@ export class BrnMonthYearCalendar<T> implements BrnMonthYearCalendarBase<T> {
 	/** The selected month. Represented by the first day of the month. */
 	public readonly date = model<T>();
 
+	/** Whether picking the selected month again clears the selection. */
+	public readonly allowDeselect = input<boolean, BooleanInput>(true, {
+		transform: booleanAttribute,
+	});
+
 	/** The default focused date. */
 	public readonly defaultFocusedDate = input<T>();
 
@@ -133,7 +138,7 @@ export class BrnMonthYearCalendar<T> implements BrnMonthYearCalendarBase<T> {
 
 		const month = this._dateAdapter.startOfDay(this._dateAdapter.startOfMonth(date));
 
-		if (this.isMonthSelected(date)) {
+		if (this.allowDeselect() && this.isMonthSelected(date)) {
 			this.date.set(undefined);
 		} else {
 			this.date.set(month);

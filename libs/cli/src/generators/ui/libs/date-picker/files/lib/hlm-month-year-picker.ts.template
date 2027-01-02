@@ -52,6 +52,7 @@ export const HLM_MONTH_YEAR_PICKER_VALUE_ACCESSOR = {
 					[min]="minDate()"
 					[max]="maxDate()"
 					[disabled]="_disabled()"
+					[allowDeselect]="allowDeselect()"
 					(dateChange)="_handleChange($event)"
 				/>
 				<ng-content select="[hlmDatePickerFooter]" />
@@ -86,6 +87,14 @@ export class HlmMonthYearPicker<T> implements BrnDatePickerBase<T>, ControlValue
 	public readonly defaultFocusedDate = input<T>();
 
 	protected readonly _mutableDate = linkedSignal(this.date);
+
+	/**
+	 * Whether picking the selected month clears the value. When `false`, picking the selected month
+	 * selects that month again, and the picker still closes if `autoCloseOnSelect` is set.
+	 */
+	public readonly allowDeselect = input<boolean, BooleanInput>(true, {
+		transform: booleanAttribute,
+	});
 
 	/** If true, the date picker will close when a date is selected. */
 	public readonly autoCloseOnSelect = input<boolean, BooleanInput>(this._config.autoCloseOnSelect, {

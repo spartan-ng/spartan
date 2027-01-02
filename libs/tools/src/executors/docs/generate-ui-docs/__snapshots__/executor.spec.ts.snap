@@ -1634,6 +1634,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "type": "boolean",
           },
           {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
+          },
+          {
             "name": "dateDisabled",
             "required": false,
             "type": "(date: T) => boolean",
@@ -1906,6 +1911,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "type": "boolean",
           },
           {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
+          },
+          {
             "name": "defaultFocusedDate",
             "required": false,
             "type": "T",
@@ -2020,6 +2030,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "name": "date",
             "required": false,
             "type": "T",
+          },
+          {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
           },
           {
             "name": "dateDisabled",
@@ -2213,6 +2228,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "name": "date",
             "required": false,
             "type": "T",
+          },
+          {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
           },
           {
             "name": "defaultFocusedDate",
@@ -4146,6 +4166,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "type": "T",
           },
           {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
+          },
+          {
             "name": "autoCloseOnSelect",
             "required": false,
             "type": "boolean",
@@ -4613,6 +4638,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "name": "defaultFocusedDate",
             "required": false,
             "type": "T",
+          },
+          {
+            "name": "allowDeselect",
+            "required": false,
+            "type": "boolean",
           },
           {
             "name": "autoCloseOnSelect",

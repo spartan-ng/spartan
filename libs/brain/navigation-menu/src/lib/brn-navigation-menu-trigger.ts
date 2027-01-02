@@ -50,7 +50,7 @@ interface TriggerEvent {
 	hostDirectives: [
 		{
 			directive: BrnButton,
-			inputs: ['disabled'],
+			inputs: ['disabled', 'tabindex'],
 		},
 	],
 	host: {

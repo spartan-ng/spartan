@@ -13,7 +13,7 @@ import { injectBrnNavigationMenu } from './brn-navigation-menu.token';
 	hostDirectives: [
 		{
 			directive: BrnButton,
-			inputs: ['disabled'],
+			inputs: ['disabled', 'tabindex'],
 		},
 	],
 	host: {

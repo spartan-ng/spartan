@@ -42,6 +42,8 @@ export const HLM_SWITCH_VALUE_ACCESSOR = {
 			[checked]="checked()"
 			[disabled]="_disabled()"
 			[id]="inputId()"
+			[name]="name()"
+			[required]="required()"
 			[forceInvalid]="forceInvalid()"
 			[aria-label]="ariaLabel()"
 			[aria-labelledby]="ariaLabelledby()"
@@ -79,6 +81,12 @@ export class HlmSwitch implements ControlValueAccessor {
 
 	/** Used to set the id on the underlying brn element. */
 	public readonly inputId = input<string | null>(null);
+
+	/** Used to set the name on the underlying brn element. */
+	public readonly name = input<string | null>(null);
+
+	/** Whether the switch is required. Sets `aria-required` on the underlying switch. */
+	public readonly required = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
 
 	/** Whether to force the input into an invalid state. */
 	public readonly forceInvalid = input<boolean, BooleanInput>(false, { transform: booleanAttribute });

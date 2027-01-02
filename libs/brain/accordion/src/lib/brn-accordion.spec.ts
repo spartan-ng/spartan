@@ -1,6 +1,7 @@
 import { FocusMonitor, type FocusOrigin } from '@angular/cdk/a11y';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { render, screen } from '@testing-library/angular';
+import userEvent from '@testing-library/user-event';
 import { config, type Observable, Subject } from 'rxjs';
 import { BrnAccordion } from './brn-accordion';
 import { BrnAccordionContent } from './brn-accordion-content';
@@ -125,5 +126,45 @@ describe('BrnAccordion', () => {
 		});
 
 		expect(ng0600Errors(errors)).toEqual([]);
+	});
+
+	it('leaves keys pressed on a control inside the content alone', async () => {
+		const user = userEvent.setup();
+		const onClick = vi.fn();
+		await render(
+			`
+			<div brnAccordion>
+				<div brnAccordionItem isOpened>
+					<h3>
+						<button brnAccordionTrigger>First</button>
+					</h3>
+					<brn-accordion-content>
+						<button type="button" (click)="onClick()">Save</button>
+					</brn-accordion-content>
+				</div>
+				<div brnAccordionItem>
+					<h3>
+						<button brnAccordionTrigger>Second</button>
+					</h3>
+					<brn-accordion-content>Content</brn-accordion-content>
+				</div>
+			</div>
+			`,
+			{
+				imports: [BrnAccordion, BrnAccordionItem, BrnAccordionTrigger, BrnAccordionContent],
+				componentProperties: { onClick },
+			},
+		);
+		const save = screen.getByRole('button', { name: 'Save' });
+		save.focus();
+
+		await user.keyboard('{Enter}');
+		expect(onClick).toHaveBeenCalledTimes(1);
+
+		await user.keyboard(' ');
+		expect(onClick).toHaveBeenCalledTimes(2);
+
+		await user.keyboard('{ArrowDown}');
+		expect(save).toHaveFocus();
 	});
 });

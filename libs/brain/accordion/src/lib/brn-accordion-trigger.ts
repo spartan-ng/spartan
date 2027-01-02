@@ -71,6 +71,11 @@ export class BrnAccordionTrigger implements FocusableOption {
 		this._el.nativeElement.focus();
 	}
 
+	/** @internal Whether the event started on this trigger or inside it. */
+	public isTargetOf(event: Event): boolean {
+		return event.composedPath().includes(this._el.nativeElement);
+	}
+
 	private validateAriaStructure(): void {
 		const element = this._el.nativeElement;
 

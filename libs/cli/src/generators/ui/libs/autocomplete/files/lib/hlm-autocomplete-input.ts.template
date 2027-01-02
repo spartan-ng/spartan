@@ -37,6 +37,7 @@ import { classes } from '<%- importAlias %>/utils';
 					*brnAutocompleteClear
 					hlmInputGroupButton
 					data-slot="autocomplete-clear"
+					[attr.aria-label]="clearAriaLabel()"
 					[disabled]="autocompleteInput.disabled()"
 					size="icon-xs"
 					variant="ghost"
@@ -59,6 +60,9 @@ export class HlmAutocompleteInput {
 
 	public readonly showSearch = input<boolean, BooleanInput>(true, { transform: booleanAttribute });
 	public readonly showClear = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
+
+	/** Accessible name for the icon-only clear button. */
+	public readonly clearAriaLabel = input<string>('Clear');
 
 	/** Forces the invalid state visually, regardless of form control state. */
 	public readonly forceInvalid = input<boolean, BooleanInput>(false, { transform: booleanAttribute });

@@ -130,8 +130,12 @@ export class HlmCheckbox implements ControlValueAccessor {
 	protected _handleChange(value: boolean): void {
 		if (this._disabled()) return;
 		this.checked.set(value);
-		this.checkedChange.emit(value);
 		this._onChange?.(value);
+		this.checkedChange.emit(value);
+		// The form may reset the value while handling the change (via writeValue). The
+		// [checked] binding then returns to its previous value before render, so the brain
+		// component never sees a change; sync it explicitly with the final state.
+		this._brnCheckbox().writeValue(this.checked());
 	}
 
 	/** CONTROL VALUE ACCESSOR */

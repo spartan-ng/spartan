@@ -74,6 +74,19 @@ describe('HlmSwitch form integration', () => {
 		expect(button).toHaveAttribute('aria-invalid', 'true');
 	});
 
+	it('shows off when the form resets the value during a change', async () => {
+		const view = await setup();
+		const control = view.fixture.componentInstance.form.controls.notify;
+		control.valueChanges.subscribe((value) => {
+			if (value) control.setValue(false, { emitEvent: false });
+		});
+		const button = view.container.querySelector('button[role="switch"]') as HTMLButtonElement;
+		button.click();
+		await view.fixture.whenStable();
+		expect(control.value).toBe(false);
+		expect(button).toHaveAttribute('aria-checked', 'false');
+	});
+
 	it('associates the field label with the switch button when no id is provided', async () => {
 		const view = await render(HlmSwitchAutoIdHost, { providers: [provideZonelessChangeDetection()] });
 

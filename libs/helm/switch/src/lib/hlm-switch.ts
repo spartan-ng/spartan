@@ -8,6 +8,7 @@ import {
 	input,
 	linkedSignal,
 	output,
+	viewChild,
 } from '@angular/core';
 import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import type { ChangeFn, TouchFn } from '@spartan-ng/brain/forms';
@@ -94,6 +95,8 @@ export class HlmSwitch implements ControlValueAccessor {
 
 	protected readonly _disabled = linkedSignal(this.disabled);
 
+	private readonly _brnSwitch = viewChild.required(BrnSwitch);
+
 	protected _onChange?: ChangeFn<boolean>;
 	protected _onTouched?: TouchFn;
 
@@ -101,6 +104,10 @@ export class HlmSwitch implements ControlValueAccessor {
 		this.checked.set(value);
 		this._onChange?.(value);
 		this.checkedChange.emit(value);
+		// The form may reset the value while handling the change (via writeValue). The
+		// [checked] binding then returns to its previous value before render, so the brain
+		// component never sees a change; sync it explicitly with the final state.
+		this._brnSwitch().writeValue(this.checked());
 	}
 
 	/** CONTROL VALUE ACCESSOR */

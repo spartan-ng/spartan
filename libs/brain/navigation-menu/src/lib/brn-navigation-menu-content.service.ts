@@ -14,6 +14,7 @@ import {
 	inject,
 	Injectable,
 	NgZone,
+	OnDestroy,
 	Renderer2,
 	signal,
 	TemplateRef,
@@ -61,7 +62,7 @@ const verticalPositions: ConnectedPosition[] = [
 ];
 
 @Injectable()
-export class BrnNavigationMenuContentService {
+export class BrnNavigationMenuContentService implements OnDestroy {
 	private static _id = 0;
 
 	private readonly _overlay = inject(Overlay);
@@ -117,6 +118,7 @@ export class BrnNavigationMenuContentService {
 			};
 		}
 
+		this._overlayRef?.dispose();
 		this._overlayRef = this._overlay.create(this._config);
 	}
 
@@ -228,6 +230,13 @@ export class BrnNavigationMenuContentService {
 		this._destroyed$.complete();
 		this._destroyed$ = new Subject<void>();
 	};
+
+	public ngOnDestroy() {
+		this._destroyed$.next();
+		this._destroyed$.complete();
+		this._overlayRef?.dispose();
+		this._overlayRef = undefined;
+	}
 
 	private _hasAnimation() {
 		const contentEl = this.contentEl();

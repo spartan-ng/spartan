@@ -170,7 +170,12 @@ describe('popover--near-viewport-edge', () => {
 describe('popover--close-on-scroll', () => {
 	beforeEach(() => {
 		cy.visit('/iframe.html?id=popover--close-on-scroll');
-		cy.get('#closing-trigger').click();
+		// Scroll to the trigger before the click, and wait for the frame that tells of the scroll. After
+		// the screenshot of a failed test Electron draws about one frame a second: the scroll of the
+		// click itself is then told after the popover has opened, and closes it.
+		cy.get('#closing-trigger').scrollIntoView();
+		cy.window().then((win) => new Cypress.Promise<void>((resolve) => win.requestAnimationFrame(() => resolve())));
+		cy.get('#closing-trigger').click({ scrollBehavior: false });
 		cy.get('hlm-popover-content').should('be.visible');
 	});
 

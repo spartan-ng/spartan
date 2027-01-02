@@ -4,5 +4,6 @@
 	"lib": {
 		"entryFile": "src/index.ts"
 	},
+	"allowedNonPeerDependencies": ["colord"],
 	"assets": ["hlm-tailwind-preset.css"]
 }

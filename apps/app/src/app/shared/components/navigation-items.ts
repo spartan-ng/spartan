@@ -41,6 +41,7 @@ export const components: Link[] = [
 	{ label: 'Checkbox', url: '/checkbox' },
 	{ label: 'Code Block', url: '/code-block', new: true },
 	{ label: 'Collapsible', url: '/collapsible' },
+	{ label: 'Color Picker', url: '/color-picker', new: true },
 	{ label: 'Combobox', url: '/combobox' },
 	{ label: 'Command', url: '/command' },
 	{ label: 'Context Menu', url: '/context-menu' },

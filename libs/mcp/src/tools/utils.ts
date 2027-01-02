@@ -29,6 +29,7 @@ export const KNOWN_COMPONENTS: string[] = [
 	'checkbox',
 	'code-block',
 	'collapsible',
+	'color-picker',
 	'combobox',
 	'command',
 	'context-menu',

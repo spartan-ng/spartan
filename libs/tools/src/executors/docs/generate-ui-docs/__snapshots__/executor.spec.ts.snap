@@ -2778,6 +2778,608 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
       },
     },
   },
+  "color-picker": {
+    "brain": {
+      "BrnColorArea": {
+        "exportAs": "brnColorArea",
+        "inputs": [
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorArea]",
+      },
+      "BrnColorAreaInput": {
+        "exportAs": "brnColorAreaInput",
+        "inputs": [
+          {
+            "name": "brnColorAreaInput",
+            "required": true,
+            "type": "BrnColorAreaChannel",
+          },
+          {
+            "name": "aria-label",
+            "required": true,
+            "type": "string",
+          },
+          {
+            "name": "aria-roledescription",
+            "required": false,
+            "type": "string",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "input[brnColorAreaInput]",
+      },
+      "BrnColorAreaThumb": {
+        "exportAs": "brnColorAreaThumb",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorAreaThumb]",
+      },
+      "BrnColorClear": {
+        "exportAs": "brnColorClear",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "button[brnColorClear]",
+      },
+      "BrnColorContrast": {
+        "exportAs": "brnColorContrast",
+        "inputs": [
+          {
+            "name": "brnColorContrast",
+            "required": true,
+            "type": "BrnColorValue | undefined",
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "type": "number",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorContrast]",
+      },
+      "BrnColorHue": {
+        "exportAs": "brnColorHue",
+        "inputs": [
+          {
+            "name": "max",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "id",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "value",
+            "required": false,
+            "type": "number[]",
+          },
+          {
+            "name": "min",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "step",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "minStepsBetweenThumbs",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "maxStepsBetweenThumbs",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "preventStepOverThumb",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "disabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "inverted",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "orientation",
+            "required": false,
+            "type": "'horizontal' | 'vertical'",
+          },
+          {
+            "name": "showTicks",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "maxTicks",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "tickLabelInterval",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "formatTick",
+            "required": false,
+            "type": "(tick: number) => string",
+          },
+          {
+            "name": "draggableRange",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "draggableRangeOnly",
+            "required": false,
+            "type": "boolean",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "valueChange",
+            "type": "number[]",
+          },
+        ],
+        "selector": "[brnColorHue]",
+      },
+      "BrnColorHueThumb": {
+        "exportAs": "brnColorHueThumb",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorHueThumb]",
+      },
+      "BrnColorInput": {
+        "exportAs": "brnColorInput",
+        "inputs": [],
+        "models": [],
+        "outputs": [],
+        "selector": "input[brnColorInput]",
+      },
+      "BrnColorPicker": {
+        "exportAs": "brnColorPicker",
+        "inputs": [
+          {
+            "name": "value",
+            "required": false,
+            "type": "BrnColorValue | undefined",
+          },
+          {
+            "name": "disabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "swatches",
+            "required": false,
+            "type": "readonly BrnColorSwatchOption[]",
+          },
+          {
+            "name": "noneLabel",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "describeColor",
+            "required": false,
+            "type": "(color: BrnColorDescription) => string",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "valueChange",
+            "type": "BrnColorValue",
+          },
+          {
+            "name": "valueCommit",
+            "type": "BrnColorValue",
+          },
+          {
+            "name": "picked",
+            "type": "BrnColorValue",
+          },
+        ],
+        "selector": "[brnColorPicker],brn-color-picker",
+      },
+      "BrnColorPickerPopover": {
+        "exportAs": "brnColorPickerPopover",
+        "inputs": [
+          {
+            "name": "autoCloseOnSelect",
+            "required": false,
+            "type": "boolean",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorPickerPopover]",
+      },
+      "BrnColorSwatch": {
+        "exportAs": "brnColorSwatch",
+        "inputs": [
+          {
+            "name": "brnColorSwatch",
+            "required": false,
+            "type": "BrnColorValue | undefined",
+          },
+          {
+            "name": "disabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | undefined",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "button[brnColorSwatch]",
+      },
+      "BrnColorSwatches": {
+        "exportAs": "brnColorSwatches",
+        "inputs": [
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "mixed",
+            "required": false,
+            "type": "boolean",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[brnColorSwatches]",
+      },
+    },
+    "helm": {
+      "HlmColorArea": {
+        "exportAs": "hlmColorArea",
+        "inputs": [
+          {
+            "name": "saturationLabel",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "brightnessLabel",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "roleDescription",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-area",
+      },
+      "HlmColorClear": {
+        "exportAs": "hlmColorClear",
+        "inputs": [
+          {
+            "name": "variant",
+            "required": false,
+            "type": "ButtonVariants['variant']",
+          },
+          {
+            "name": "size",
+            "required": false,
+            "type": "ButtonVariants['size']",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "button[hlmColorClear]",
+      },
+      "HlmColorCode": {
+        "exportAs": "hlmColorCode",
+        "inputs": [
+          {
+            "name": "label",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "errorText",
+            "required": false,
+            "type": "string",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-code",
+      },
+      "HlmColorContrast": {
+        "exportAs": "hlmColorContrast",
+        "inputs": [
+          {
+            "name": "against",
+            "required": true,
+            "type": "BrnColorValue | undefined",
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "type": "number",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-contrast",
+      },
+      "HlmColorHue": {
+        "exportAs": "hlmColorHue",
+        "inputs": [
+          {
+            "name": "id",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-hue",
+      },
+      "HlmColorPicker": {
+        "exportAs": "hlmColorPicker",
+        "inputs": [
+          {
+            "name": "value",
+            "required": false,
+            "type": "BrnColorValue | undefined",
+          },
+          {
+            "name": "disabled",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "swatches",
+            "required": false,
+            "type": "readonly BrnColorSwatchOption[]",
+          },
+          {
+            "name": "noneLabel",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "describeColor",
+            "required": false,
+            "type": "(color: BrnColorDescription) => string",
+          },
+          {
+            "name": "align",
+            "required": false,
+            "type": "BrnPopoverAlign",
+          },
+          {
+            "name": "sideOffset",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "offsetX",
+            "required": false,
+            "type": "number",
+          },
+          {
+            "name": "restoreFocus",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "state",
+            "required": false,
+            "type": "BrnOverlayState | null",
+          },
+          {
+            "name": "autoCloseOnSelect",
+            "required": false,
+            "type": "boolean",
+          },
+        ],
+        "models": [],
+        "outputs": [
+          {
+            "name": "valueChange",
+            "type": "BrnColorValue",
+          },
+          {
+            "name": "valueCommit",
+            "type": "BrnColorValue",
+          },
+          {
+            "name": "picked",
+            "type": "BrnColorValue",
+          },
+          {
+            "name": "stateChanged",
+            "type": "BrnOverlayState",
+          },
+          {
+            "name": "closed",
+            "type": "TResult",
+          },
+        ],
+        "selector": "[hlmColorPicker],hlm-color-picker",
+      },
+      "HlmColorPickerContent": {
+        "exportAs": "hlmColorPickerContent",
+        "inputs": [
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[hlmColorPickerContent],hlm-color-picker-content",
+      },
+      "HlmColorPickerTrigger": {
+        "exportAs": "hlmColorPickerTrigger",
+        "inputs": [
+          {
+            "name": "class",
+            "required": false,
+            "type": "ClassValue",
+          },
+          {
+            "name": "buttonId",
+            "required": false,
+            "type": "string",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "forceInvalid",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "variant",
+            "required": false,
+            "type": "ButtonVariants['variant']",
+          },
+          {
+            "name": "showTrigger",
+            "required": false,
+            "type": "boolean",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-picker-trigger",
+      },
+      "HlmColorSample": {
+        "exportAs": "hlmColorSample",
+        "inputs": [
+          {
+            "name": "color",
+            "required": true,
+            "type": "BrnColorValue",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "[hlmColorSample],hlm-color-sample",
+      },
+      "HlmColorSwatches": {
+        "exportAs": "hlmColorSwatches",
+        "inputs": [
+          {
+            "name": "class",
+            "required": false,
+            "type": "ClassValue",
+          },
+          {
+            "name": "mixed",
+            "required": false,
+            "type": "boolean",
+          },
+          {
+            "name": "aria-label",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "aria-labelledby",
+            "required": false,
+            "type": "string | null",
+          },
+        ],
+        "models": [],
+        "outputs": [],
+        "selector": "hlm-color-swatches",
+      },
+    },
+  },
   "combobox": {
     "brain": {
       "BrnCombobox": {

@@ -6905,6 +6905,21 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
             "type": "'sm' | 'default'",
           },
           {
+            "name": "name",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "autocomplete",
+            "required": false,
+            "type": "string | null",
+          },
+          {
+            "name": "required",
+            "required": false,
+            "type": "boolean",
+          },
+          {
             "name": "disabled",
             "required": false,
             "type": "boolean",

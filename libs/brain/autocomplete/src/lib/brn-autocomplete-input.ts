@@ -106,8 +106,11 @@ export class BrnAutocompleteInput<T> {
 	}
 
 	protected onKeyDown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
-			// prevent form submission if inside a form
+		// Enter that confirms an IME composition belongs to the IME, not to the popup
+		const isComposing = event.isComposing || event.keyCode === 229;
+
+		if (event.key === 'Enter' && !isComposing && this._isExpanded()) {
+			// prevent form submission if inside a form while the popup is open
 			event.preventDefault();
 
 			this._autocomplete.selectActiveItem();

@@ -2338,6 +2338,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
         "exportAs": "hlmCarouselNext",
         "inputs": [
           {
+            "name": "label",
+            "required": false,
+            "type": "string",
+          },
+          {
             "name": "variant",
             "required": false,
             "type": "ButtonVariants['variant']",
@@ -2355,6 +2360,11 @@ exports[`generate-ui-docs executor > produces stable output 1`] = `
       "HlmCarouselPrevious": {
         "exportAs": "hlmCarouselPrevious",
         "inputs": [
+          {
+            "name": "label",
+            "required": false,
+            "type": "string",
+          },
           {
             "name": "variant",
             "required": false,

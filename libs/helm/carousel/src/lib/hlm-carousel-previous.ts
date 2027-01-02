@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowLeft } from '@ng-icons/lucide';
 import { HlmButton, provideBrnButtonConfig } from '@spartan-ng/helm/button';
@@ -14,18 +14,22 @@ import { HlmCarousel } from './hlm-carousel';
 	hostDirectives: [{ directive: HlmButton, inputs: ['variant', 'size'] }],
 	host: {
 		'data-slot': 'carousel-previous',
+		type: 'button',
 		'[disabled]': 'isDisabled()',
 		'(click)': '_carousel.scrollPrev()',
 	},
 	template: `
 		<ng-icon name="lucideArrowLeft" class="rtl:rotate-180" />
-		<span class="sr-only">Previous slide</span>
+		<span class="sr-only">{{ label() }}</span>
 	`,
 })
 export class HlmCarouselPrevious {
 	private readonly _button = inject(HlmButton);
 
 	protected readonly _carousel = inject(HlmCarousel);
+
+	/** Accessible name for the icon-only button. */
+	public readonly label = input<string>('Previous slide');
 
 	private readonly _computedClass = computed(() =>
 		hlm(

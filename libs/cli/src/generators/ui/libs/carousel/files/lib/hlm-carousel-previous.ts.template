@@ -15,6 +15,7 @@ import { HlmCarousel } from './hlm-carousel';
 	host: {
 		'data-slot': 'carousel-previous',
 		'[disabled]': 'isDisabled()',
+		'[attr.data-disabled]': 'isDisabled() || null',
 		'(click)': '_carousel.scrollPrev()',
 	},
 	template: `
@@ -31,7 +32,7 @@ export class HlmCarouselPrevious {
 		hlm(
 			'spartan-carousel-previous absolute h-8 w-8',
 			this._carousel.orientation() === 'horizontal'
-				? '-start-12 top-1/2 -translate-y-1/2'
+				? 'inset-y-0 -start-12 my-auto'
 				: '-top-12 left-1/2 -translate-x-1/2 rotate-90',
 		),
 	);

@@ -24,11 +24,13 @@ import { injectHlmToggleGroup } from './hlm-toggle-group.token';
 export class HlmToggleGroupItem {
 	protected readonly _toggleGroup = injectHlmToggleGroup();
 
-	public readonly variant = input<ToggleVariants['variant']>('default');
-	public readonly size = input<ToggleVariants['size']>('default');
+	/** Overrides the group's variant for this item. Uses the group's variant when unset. */
+	public readonly variant = input<ToggleVariants['variant']>();
+	/** Overrides the group's size for this item. Uses the group's size when unset. */
+	public readonly size = input<ToggleVariants['size']>();
 
-	protected readonly _variant = computed(() => this._toggleGroup.variant() || this.variant());
-	protected readonly _size = computed(() => this._toggleGroup.size() || this.size());
+	protected readonly _variant = computed(() => this.variant() ?? this._toggleGroup.variant());
+	protected readonly _size = computed(() => this.size() ?? this._toggleGroup.size());
 
 	constructor() {
 		classes(() => [

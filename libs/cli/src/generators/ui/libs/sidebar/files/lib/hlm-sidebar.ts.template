@@ -36,7 +36,7 @@ import { injectHlmSidebarConfig } from './hlm-sidebar.token';
 					data-slot="sidebar"
 					data-sidebar="sidebar"
 					data-mobile="true"
-					class="bg-sidebar text-sidebar-foreground h-svh w-(--sidebar-width) p-0 [&>button]:hidden"
+					class="bg-sidebar text-sidebar-foreground h-svh p-0 [&>button]:hidden data-[side=left]:w-(--sidebar-width) data-[side=right]:w-(--sidebar-width) data-[side=left]:max-w-none data-[side=right]:max-w-none data-[side=left]:sm:max-w-none data-[side=right]:sm:max-w-none"
 					[style.--sidebar-width]="sidebarWidthMobile()"
 				>
 					<hlm-sheet-header class="sr-only">

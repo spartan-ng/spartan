@@ -85,6 +85,7 @@
 		"postcss-selector-parser": "^7.1.1",
 		"postgres": "^3.4.4",
 		"prismjs": "^1.29.0",
+		"remend": "1.5.1",
 		"rxjs": "~7.8.2",
 		"semver": "7.6.3",
 		"storybook": "10.4.2",

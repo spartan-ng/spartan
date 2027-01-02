@@ -95,6 +95,21 @@ export const forms: Link[] = [
 	{ label: 'Signal Forms', url: '/signal-forms' },
 ];
 
+export const aiElements: (Link & { description: string })[] = [
+	{ label: 'Chat', url: '/chat', new: true, description: 'The whole thread, with the agent streaming its reply.' },
+	{ label: 'Confirmation', url: '/confirmation', new: true, description: 'Approve or deny a tool before it runs.' },
+	{ label: 'Message', url: '/message', new: true, description: 'One turn: the question and the reply.' },
+	{
+		label: 'Prompt Input',
+		url: '/prompt-input',
+		new: true,
+		description: 'A message field with attachments and a send button.',
+	},
+	{ label: 'Reasoning', url: '/reasoning', new: true, description: "The agent's thinking as it streams." },
+	{ label: 'Suggestion', url: '/suggestion', new: true, description: 'A prompt you can send in one click.' },
+	{ label: 'Tool', url: '/tool', new: true, description: 'A tool call, from input to output.' },
+];
+
 export const utilities: Link[] = [
 	{ label: 'Scroll Fade', url: '/scroll-fade' },
 	{ label: 'Shimmer', url: '/shimmer' },
@@ -109,6 +124,11 @@ export const sidenavItems: NavItem[] = [
 			{ label: 'Changelog', url: '/changelog' },
 			{ label: 'About & Credits', url: '/about' },
 		],
+	},
+	{
+		label: 'AI Elements',
+		url: '/ai-elements',
+		links: [{ label: 'Introduction', url: '/', exact: true }, ...aiElements],
 	},
 	{
 		label: 'UI',
